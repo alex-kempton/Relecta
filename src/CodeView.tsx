@@ -6,6 +6,12 @@ import { DecisionCard, KeptCard } from "./Decisions";
 import { FolderChoice } from "./Folders";
 import { mentionedIn } from "./links";
 import { MentionedIn } from "./MentionedIn";
+import { forgetAbout, recall, remember } from "./typed";
+
+interface Unsaved {
+  edits: Partial<CodeEdit>;
+  base: Code;
+}
 
 export function CodeView(props: {
   code: Code;
@@ -18,16 +24,22 @@ export function CodeView(props: {
   onOpenInterpretation: (id: string) => void;
 }) {
   const { code, snap, run } = props;
-  const [edits, setEdits] = useState<Partial<CodeEdit>>({});
+  // Changes that weren't saved yet are still there when coming back to this code.
+  const key = `code:${code.id}`;
+  const [kept] = useState(() => recall<Unsaved>(key, { edits: {}, base: code }));
+  const [edits, setEdits] = useState<Partial<CodeEdit>>(kept?.edits ?? {});
   // The code when the user started editing: a colleague's work may arrive meanwhile.
-  const [base, setBase] = useState<Code | null>(null);
+  const [base, setBase] = useState<Code | null>(kept?.base ?? null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const draft = { ...code, ...edits };
   const from = base ?? code;
   const changed = (Object.keys(edits) as (keyof CodeEdit)[]).some((k) => draft[k] !== from[k]);
   const edit = (change: Partial<CodeEdit>) => {
+    const next = { ...edits, ...change };
+    const differs = (Object.keys(next) as (keyof CodeEdit)[]).some((k) => next[k] !== from[k]);
+    remember(key, differs ? ({ edits: next, base: from } satisfies Unsaved) : null);
     setBase(from);
-    setEdits({ ...edits, ...change });
+    setEdits(next);
   };
   const decisions = snap.decisions.filter((d) => d.item === code.id);
   const open = (field: keyof CodeEdit) => decisions.some((d) => d.field === field);
@@ -62,6 +74,7 @@ export function CodeView(props: {
             return api.updateCode(code.id, { name, definition, colour, parent }, before, from.heads);
           });
           if (next) {
+            remember(key, null);
             setEdits({});
             setBase(null);
             setHistory(null);
@@ -117,6 +130,7 @@ export function CodeView(props: {
           <button className="primary" id="save-code" disabled={!changed}>
             Save changes
           </button>
+          {changed && <span className="hint" id="unsaved">Not saved yet</span>}
           <button
             type="button"
             onClick={() =>
@@ -131,6 +145,7 @@ export function CodeView(props: {
               onClick={async () => {
                 const next = await run(() => api.deleteCode(code.id));
                 if (next) {
+                  forgetAbout(code.id);
                   props.onDeleted();
                   props.onSnap(next);
                 }

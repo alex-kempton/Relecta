@@ -14,6 +14,7 @@ import { Reader } from "./Reader";
 import { ShareDialog } from "./ShareDialog";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import type { Insert } from "./TextEditor";
+import { flushTyped, loadTyped } from "./typed";
 import { changes, Dialog, today, when } from "./ui";
 import { Join, Welcome } from "./Welcome";
 
@@ -110,6 +111,7 @@ export function App() {
     async (what: "window" | "project") => {
       if (what === "window") return getCurrentWindow().destroy();
       await run(async () => {
+        await flushTyped();
         await api.closeProject();
         latest.current = null;
         showSnap(null);
@@ -123,7 +125,8 @@ export function App() {
   /** Close, unless there is something to mention first. */
   const close = useCallback(
     async (what: "window" | "project") => {
-      const unsaved = (await flush.current?.()) === false;
+      const texts = (await flush.current?.()) !== false;
+      const unsaved = !(await flushTyped()) || !texts;
       const now = latest.current;
       if (unsaved || (now?.folder && now.unshared > 0)) setClosing({ what, unsaved });
       else await closeNow(what);
@@ -203,7 +206,7 @@ export function App() {
     return (
       <>
         {alert}
-        <Welcome run={run} home={home} onChanged={refreshHome} onOpen={setSnap} />
+        <Welcome run={run} home={home} onChanged={refreshHome} onOpen={(next) => void run(loadTyped).then(() => setSnap(next))} />
       </>
     );
   }
@@ -559,7 +562,8 @@ export function App() {
   );
 }
 
-export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
+export function HistoryList(props: { entries: HistoryEntry[]; onRead?: (entry: HistoryEntry) => void }) {
+  const { entries, onRead } = props;
   return (
     <ol className="history">
       {entries.map((e, i) => (
@@ -568,6 +572,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
           <small>
             {e.author}, {when(e.at)}
           </small>
+          {onRead && e.text !== undefined && <button onClick={() => onRead(e)}>Read this version</button>}
         </li>
       ))}
     </ol>

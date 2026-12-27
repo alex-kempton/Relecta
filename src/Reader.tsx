@@ -11,6 +11,7 @@ import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
 import { dress, PdfPages, selectedOn, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
+import { forgetAbout } from "./typed";
 import { Dialog } from "./ui";
 
 /** A selection in UTF-16 units, and where to show the code picker. */
@@ -382,6 +383,7 @@ export function Reader(props: {
   const reopen = async () => {
     const done = await run(() => api.reopenNote(source.id));
     setAsking(null);
+    if (done) forgetAbout(source.id);
     if (done) props.onReopened(...done);
   };
   const isHere = (r: { id: string; start: number; end: number }) =>
@@ -516,6 +518,7 @@ export function Reader(props: {
               onClick={async () => {
                 const next = await run(() => api.removeSource(source.id));
                 setAsking(null);
+                if (next) forgetAbout(source.id);
                 if (next) onSnap(next);
               }}
             >

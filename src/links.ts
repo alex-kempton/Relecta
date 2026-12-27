@@ -133,6 +133,61 @@ export function describe(target: Target, names: Names): { label: string; colour?
   }
 }
 
+/** What a link is called on screen. */
+export function linkLabel(link: Link, names: Names) {
+  const now = describe(link.target, names);
+  const gone = now === null;
+  /** Someone's private interpretation, or a deleted one: there is no telling which. */
+  const hidden = gone && link.target.kind === "interpretation";
+  const label = hidden ? "private interpretation" : (now?.label ?? link.label);
+  return { label, gone, hidden, colour: now?.colour };
+}
+
+/** A text as it is shown, in quotes and paragraphs, for reading outside the editor. */
+export function blocks(text: string, names: Names): { quote: boolean; lines: string[] }[] {
+  const out: { quote: boolean; lines: string[] }[] = [];
+  for (const line of text.split("\n")) {
+    const mark = /^> ?/.exec(line)?.[0].length ?? 0;
+    let said = "";
+    let at = mark;
+    for (const link of findLinks(line)) {
+      if (link.from < at) continue;
+      said += line.slice(at, link.from);
+      said += (link.target.kind === "passage" ? "— " : "") + linkLabel(link, names).label;
+      at = link.to;
+    }
+    said += line.slice(at);
+    const last = out.at(-1);
+    if (last?.quote === mark > 0) last.lines.push(said);
+    else out.push({ quote: mark > 0, lines: [said] });
+  }
+  return out
+    .map((b) => ({ ...b, lines: b.lines.filter((line) => line.trim()) }))
+    .filter((b) => b.lines.length);
+}
+
+const escaped = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** A piece of a text for other programs: with the names of links, and quotes as quotes. */
+export function forElsewhere(text: string, names: Names): { plain: string; html: string } {
+  if (!text.includes("\n") && !text.startsWith(">")) {
+    // Part of a paragraph stays that, spaces around it included.
+    const plain = text.trim() ? (blocks(text, names)[0]?.lines[0] ?? "") : text;
+    return { plain, html: escaped(plain) };
+  }
+  const shown = blocks(text, names);
+  return {
+    plain: shown.map((b) => b.lines.join(b.quote ? "\n" : "\n\n")).join("\n\n"),
+    html: shown
+      .map((b) => {
+        const lines = b.lines.map((line) => `<p>${escaped(line)}</p>`).join("");
+        return b.quote ? `<blockquote>${lines}</blockquote>` : lines;
+      })
+      .join(""),
+  };
+}
+
 /** Interpretations that link to something. Quoting a passage mentions its source too. */
 export function mentionedIn(all: Interpretation[], kind: Named, id: string): Interpretation[] {
   return all.filter((i) =>

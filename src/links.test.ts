@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Interpretation, Source } from "./api";
-import { addBlock, describe as describeTarget, dropBlock, findLinks, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
+import { addBlock, describe as describeTarget, dropBlock, findLinks, forElsewhere, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
 
 const A = "1".repeat(64);
 const B = "2".repeat(64);
@@ -63,4 +63,17 @@ test("a quote can be dropped after a paragraph, or above them all", () => {
   expect(drop("one\n\ntwo", 1, true)).toBe("> Q\n\none\n\ntwo");
   expect(drop("one\n\ntwo", 1, false)).toBe("one\n\n> Q\n\n\n\ntwo");
   expect(drop("", 0, true)).toBe("> Q\n\n");
+});
+
+test("copied text has names and quotes instead of how links are stored", () => {
+  const names = { codes: [], sources: [source], interpretations: [] };
+  const quote = quoteBlock("two <b>\nlines", source, 45, 54);
+  const { plain, html } = forElsewhere(`See this:\n\n${quote}\n\nAnd ${writeLink("Hush", { kind: "interpretation", id: B })}.`, names);
+  expect(plain).toBe("See this:\n\ntwo <b>\nlines\n— Interview [1], p. 2\n\nAnd private interpretation.");
+  expect(html).toBe(
+    "<p>See this:</p><blockquote><p>two &lt;b&gt;</p><p>lines</p><p>— Interview [1], p. 2</p></blockquote><p>And private interpretation.</p>",
+  );
+  // Within a paragraph, spaces matter.
+  expect(forElsewhere(" and ", names)).toEqual({ plain: " and ", html: " and " });
+  expect(forElsewhere("", names).plain).toBe("");
 });

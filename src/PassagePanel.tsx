@@ -3,6 +3,7 @@ import type { Run } from "./App";
 import { api, type Bearing, type Evidence, type Snapshot } from "./api";
 import { BEARING_COLOURS, BEARINGS, titled } from "./interpret";
 import { RemoveEvidence } from "./InterpretationView";
+import { recall, remember } from "./typed";
 import { when } from "./ui";
 
 /** A passage being read, in code points. */
@@ -73,22 +74,21 @@ interface Draft {
   bearing: Bearing | null;
   why: string;
 }
-// What has been typed but not added yet, so that looking at another passage
-// doesn't lose it.
-const drafts = new Map<string, Draft>();
+const EMPTY: Draft = { target: "", written: "", isPrivate: false, bearing: "supports", why: "" };
 
 /** Link a passage to an interpretation: a new one, or one that is there already. */
 function InterpretForm(props: Common & { source: string; passage: Passage; onDone: () => void }) {
   const { source, passage, snap, run, onSnap } = props;
-  const key = `${source}:${passage.start}-${passage.end}`;
+  const key = `passage:${source}:${passage.start}-${passage.end}`;
   const [draft, setDraft] = useState<Draft>(
     // Something new is written because of this passage. How it bears on something else is for the reader to say.
-    () => drafts.get(key) ?? { target: "", written: "", isPrivate: false, bearing: "supports", why: "" },
+    () => recall(key, { ...EMPTY, bearing: null }) ?? EMPTY,
   );
   const [busy, setBusy] = useState(false);
   const edit = (change: Partial<Draft>) => {
     const next = { ...draft, ...change };
-    drafts.set(key, next);
+    // So that looking at another passage doesn't lose it.
+    remember(key, next.written.trim() || next.why.trim() || next.target ? next : null);
     setDraft(next);
   };
   const { target, written, isPrivate, bearing, why } = draft;
@@ -115,7 +115,7 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
         });
         setBusy(false);
         if (!next) return;
-        drafts.delete(key);
+        remember(key, null);
         onSnap(next);
         props.onDone();
       }}

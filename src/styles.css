@@ -278,6 +278,9 @@ aside .interpreted li { display: grid; grid-template-columns: minmax(0, 1fr); ga
 .history { display: grid; gap: 10px; max-height: 50vh; overflow-y: auto; }
 .history span { white-space: pre-line; overflow-wrap: anywhere; }
 .history small { display: block; }
+.history button { margin-top: 4px; }
+.read-text { font: 16px/1.6 var(--read); max-height: 50vh; overflow-y: auto; margin-bottom: 16px; overflow-wrap: anywhere; }
+.read-text blockquote { margin: 0 0 12px; padding-left: 14px; border-left: 3px solid #aebdb7; color: #37443f; }
 
 /* Importer */
 .importer { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: var(--ground); }

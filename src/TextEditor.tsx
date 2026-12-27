@@ -11,7 +11,7 @@ import {
   type DecorationSet,
 } from "@codemirror/view";
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { describe, dropBlock, findLinks, insertBlock, writeLink, type Link, type Named, type Names, type Target } from "./links";
+import { dropBlock, findLinks, forElsewhere, insertBlock, linkLabel, writeLink, type Link, type Named, type Names, type Target } from "./links";
 
 type Open = (target: Target) => void;
 
@@ -32,7 +32,6 @@ function landing(editor: EditorView, { clientX: x, clientY: y }: DragEvent, bloc
 /** A link as people see it: the current name of what it points at. */
 class Chip extends WidgetType {
   readonly gone: boolean;
-  /** Someone's private interpretation, or a deleted one: there is no telling which. */
   readonly hidden: boolean;
   readonly label: string;
   readonly colour: string | undefined;
@@ -43,11 +42,11 @@ class Chip extends WidgetType {
     readonly open: { current: Open },
   ) {
     super();
-    const now = describe(link.target, names);
-    this.gone = now === null;
-    this.hidden = this.gone && link.target.kind === "interpretation";
-    this.label = this.hidden ? "private interpretation" : (now?.label ?? link.label);
-    this.colour = now?.colour;
+    const now = linkLabel(link, names);
+    this.gone = now.gone;
+    this.hidden = now.hidden;
+    this.label = now.label;
+    this.colour = now.colour;
   }
   override eq(other: Chip) {
     return (
@@ -155,6 +154,38 @@ function suggest(context: CompletionContext, names: Names): CompletionResult | n
   };
 }
 
+/** What was copied last, so that pasting it in Strand brings its links along. */
+let copied: { plain: string; text: string } | null = null;
+
+/** Other programs get what people see, not how links are stored. */
+function copy(e: ClipboardEvent, editor: EditorView, names: Names): boolean {
+  if (!e.clipboardData) return false;
+  let { from, to } = editor.state.selection.main;
+  if (from === to) {
+    // Without a selection, the whole line.
+    const line = editor.state.doc.lineAt(from);
+    [from, to] = [line.from, Math.min(line.to + 1, editor.state.doc.length)];
+  }
+  if (from === to) return false;
+  const text = editor.state.sliceDoc(from, to);
+  const { plain, html } = forElsewhere(text, names);
+  e.clipboardData.clearData();
+  e.clipboardData.setData("text/plain", plain);
+  e.clipboardData.setData("text/html", html);
+  copied = { plain, text };
+  if (e.type === "cut") {
+    editor.dispatch({ changes: { from, to }, scrollIntoView: true, userEvent: "delete.cut" });
+  }
+  return true;
+}
+
+function paste(e: ClipboardEvent, editor: EditorView): boolean {
+  const plain = e.clipboardData?.getData("text/plain").replace(/\r\n?/g, "\n");
+  if (!copied || !plain || plain !== copied.plain) return false;
+  editor.dispatch(editor.state.replaceSelection(copied.text), { scrollIntoView: true, userEvent: "input.paste" });
+  return true;
+}
+
 /** Puts a quote where the user is writing. */
 export type Insert = (block: string, focus: boolean) => void;
 
@@ -203,6 +234,9 @@ export function TextEditor(props: {
           EditorView.domEventHandlers({
             focus: () => void (visited.current = true),
             blur: () => latest.current.onBlur(),
+            copy: (e, editor) => copy(e, editor, latest.current.names),
+            cut: (e, editor) => copy(e, editor, latest.current.names),
+            paste,
           }),
         ],
       }),

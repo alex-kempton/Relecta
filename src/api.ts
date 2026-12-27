@@ -165,6 +165,8 @@ export interface HistoryEntry {
   author: string;
   message: string;
   at: string;
+  /** In the history of an interpretation: what its text became. */
+  text?: string;
 }
 
 export function problem(e: unknown): string {
@@ -233,6 +235,9 @@ export const api = {
   finishNote: (id: string) => invoke<[string, Snapshot]>("finish_note", { id }),
   reopenNote: (source: string) => invoke<[string, Snapshot]>("reopen_note", { source }),
   history: (item: string | null) => invoke<HistoryEntry[]>("history", { item }),
+  /** What was typed but not added yet. Only on this computer. */
+  typed: () => invoke<string | null>("typed"),
+  keepTyped: (typed: string | null) => invoke<void>("keep_typed", { typed }),
   connect: (folder: string) => invoke<Snapshot>("connect", { folder }),
   share: (note: string) => invoke<[number, Snapshot]>("share", { note }),
   shareAgain: () => invoke<[number, Snapshot]>("share_again"),

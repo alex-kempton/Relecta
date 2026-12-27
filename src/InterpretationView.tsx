@@ -16,6 +16,8 @@ import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PrivateChoice } from "./PassagePanel";
 import { dragPassage, TextEditor, type Insert } from "./TextEditor";
+import { ReadText } from "./ReadText";
+import { recall, remember } from "./typed";
 import { Dialog, when } from "./ui";
 
 /** Files end with a newline, which would look like an empty line here. */
@@ -51,6 +53,7 @@ export function InterpretationView(props: {
   const [text, setText] = useState(start.text);
   const [saved, setSaved] = useState(true);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [reading, setReading] = useState<HistoryEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
   const columns = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
@@ -204,7 +207,7 @@ export function InterpretationView(props: {
           {isPrivate
             ? "It and the passages linked to it are only on this computer, and never shared. Back up the project to keep a copy."
             : canChoose
-              ? "Everyone in the project can read and edit it once you share. After that it can't be made private."
+              ? "Once you share, everyone in the project can read and edit it, and read its earlier versions. After that it can't be made private."
               : "Everyone in the project can read and edit it."}
         </span>
       </div>
@@ -281,15 +284,39 @@ export function InterpretationView(props: {
         </button>
         {!others && <button onClick={() => setDeleting(true)}>Delete…</button>}
       </div>
-      {history && <HistoryList entries={history} />}
+      {history && <HistoryList entries={history} onRead={setReading} />}
+      {reading && (
+        <Dialog title={`The text on ${when(reading.at)}`} onClose={() => setReading(null)}>
+          <p className="hint">As {reading.author} left it.</p>
+          <ReadText text={reading.text ?? ""} names={snap} />
+          <div className="actions">
+            <button onClick={() => setReading(null)}>Close</button>
+            <button
+              className="primary"
+              id="put-back"
+              disabled={same(text, reading.text ?? "")}
+              onClick={() => {
+                setReading(null);
+                void run(async () => {
+                  // What is there now becomes an earlier version itself.
+                  if (!(await save())) return;
+                  edit({ text: shown(reading.text ?? "") });
+                  await save();
+                  setHistory(await api.history(id));
+                });
+              }}
+            >
+              Go on with this text
+            </button>
+          </div>
+        </Dialog>
+      )}
       {deleting && (
         <Dialog title={`Delete “${stored.title}”?`} onClose={() => setDeleting(false)}>
           <p>
-            {isPrivate
-              ? "It is only on this computer, so it will be gone for good, apart from your backups."
-              : canChoose
-                ? "It was never shared, but its text stays in the project's history, which is shared."
-                : "It disappears for everyone once you share. Its text stays in the project's history."}
+            {canChoose
+              ? "Nobody else has it, so it will be gone for good, with its earlier versions. Only backups you made still have it."
+              : "It disappears for everyone once you share. Its text stays in the project's history."}
           </p>
           <div className="actions">
             <button onClick={() => setDeleting(false)}>Keep it</button>
@@ -383,8 +410,8 @@ export function RemoveEvidence(props: { id: string; run: Run; onSnap: (snap: Sna
   );
 }
 
-// What has been typed but not added yet.
-const beginnings = new Map<string, string>();
+/** What was typed but not added yet is kept as this. */
+const NEW = "new";
 
 /** Write down a new interpretation. */
 export function NewInterpretation(props: {
@@ -393,13 +420,14 @@ export function NewInterpretation(props: {
   onAdded: (id: string, snap: Snapshot) => void;
   onCancel: () => void;
 }) {
-  const key = props.snap.id;
-  const [written, setWritten] = useState(beginnings.get(key) ?? "");
-  const [isPrivate, setPrivate] = useState(false);
+  const [{ written, isPrivate }, setDraft] = useState(
+    () => recall(NEW, { written: "", isPrivate: false }) ?? { written: "", isPrivate: false },
+  );
   const [busy, setBusy] = useState(false);
-  const edit = (next: string) => {
-    beginnings.set(key, next);
-    setWritten(next);
+  const edit = (change: { written?: string; isPrivate?: boolean }) => {
+    const next = { written, isPrivate, ...change };
+    remember(NEW, next.written.trim() ? next : null);
+    setDraft(next);
   };
   return (
     <form
@@ -412,7 +440,7 @@ export function NewInterpretation(props: {
         const added = await props.run(() => api.addInterpretation(title, text, isPrivate));
         setBusy(false);
         if (!added) return;
-        edit("");
+        remember(NEW, null);
         props.onAdded(...added);
       }}
     >
@@ -425,11 +453,11 @@ export function NewInterpretation(props: {
           autoFocus
           placeholder="The first line becomes the title."
           value={written}
-          onChange={(e) => edit(e.target.value)}
+          onChange={(e) => edit({ written: e.target.value })}
         />
         <small>{HINT}</small>
       </label>
-      <PrivateChoice checked={isPrivate} onChange={setPrivate} />
+      <PrivateChoice checked={isPrivate} onChange={(isPrivate) => edit({ isPrivate })} />
       <div className="row">
         <button className="primary" id="add-interpretation" disabled={busy || !written.trim()}>
           Add interpretation
