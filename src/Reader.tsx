@@ -574,7 +574,7 @@ export function Reader(props: {
       )}
       {unknown && !picked && (
         <div className="toast" role="status">
-          <span>That can't be coded. Strand took it for a header, footer or page number.</span>
+          <span>That can't be coded. Relecta took it for a header, footer or page number.</span>
           <button onClick={() => setUnknown(false)}>Dismiss</button>
         </div>
       )}

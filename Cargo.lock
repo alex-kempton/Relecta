@@ -2493,6 +2493,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "relecta"
+version = "0.1.0"
+dependencies = [
+ "relecta-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+]
+
+[[package]]
+name = "relecta-core"
+version = "0.2.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "krilla",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skrifa",
+ "tempfile",
+ "thiserror 2.0.24",
+ "time",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2961,35 +2990,6 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
-
-[[package]]
-name = "strand"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "strand-core",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
-]
-
-[[package]]
-name = "strand-core"
-version = "0.2.0"
-dependencies = [
- "getrandom 0.4.4",
- "krilla",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "skrifa",
- "tempfile",
- "thiserror 2.0.24",
- "time",
- "unicode-normalization",
-]
 
 [[package]]
 name = "strict-num"

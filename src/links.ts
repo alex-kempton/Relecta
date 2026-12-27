@@ -1,9 +1,9 @@
 // Links between interpretations and everything else. They live in the text as
 // ordinary Markdown links, so nothing else has to be stored or merged. Links to
 // interpretations never hold a title, because they may be private:
-//   [Trust](strand:code/<id>)
-//   [interpretation](strand:interpretation/<id>)
-//   [Interview 1, p. 2](strand:passage/<source>/<start>-<end>)
+//   [Trust](relecta:code/<id>)
+//   [interpretation](relecta:interpretation/<id>)
+//   [Interview 1, p. 2](relecta:passage/<source>/<start>-<end>)
 
 import type { Interpretation, Snapshot, Source } from "./api";
 
@@ -23,7 +23,7 @@ export interface Link {
 
 const ID = "[0-9a-f]{64}";
 const LINK = new RegExp(
-  `\\[([^\\[\\]\\n]*)\\]\\(strand:(?:(code|source|interpretation)/(${ID})|passage/(${ID})/(\\d{1,9})-(\\d{1,9}))\\)`,
+  `\\[([^\\[\\]\\n]*)\\]\\(relecta:(?:(code|source|interpretation)/(${ID})|passage/(${ID})/(\\d{1,9})-(\\d{1,9}))\\)`,
   "g",
 );
 
@@ -45,7 +45,7 @@ export function writeLink(label: string, target: Target): string {
       : `${target.kind}/${target.id}`;
   // Brackets would end the link early.
   const safe = (target.kind === "interpretation" ? "interpretation" : label).replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
-  return `[${safe}](strand:${where})`;
+  return `[${safe}](relecta:${where})`;
 }
 
 /** Text with links as just their names, for places that only show it. */

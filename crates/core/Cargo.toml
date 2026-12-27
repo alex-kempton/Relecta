@@ -1,8 +1,8 @@
 [package]
-name = "strand-core"
+name = "relecta-core"
 version = "0.2.0"
 edition = "2021"
-description = "Changes, merging and sharing through a synced folder for Strand projects"
+description = "Changes, merging and sharing through a synced folder for Relecta projects"
 
 [dependencies]
 getrandom = "0.4"

@@ -26,7 +26,7 @@ const MAX_SHARE: usize = 200 << 20;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Header {
-    pub strand: u32,
+    pub relecta: u32,
     pub project: Id,
     pub person: Id,
     pub device: String,
@@ -52,9 +52,9 @@ pub(crate) struct ShareFile {
 pub(crate) enum Unreadable {
     /// Not all here yet, or damaged.
     Incomplete,
-    /// Made by a newer version of Strand.
+    /// Made by a newer version of Relecta.
     Newer,
-    /// Made by an earlier version of Strand.
+    /// Made by an earlier version of Relecta.
     Older,
 }
 
@@ -84,10 +84,10 @@ pub(crate) fn read_share(bytes: &[u8]) -> std::result::Result<ShareFile, Unreada
     let mut lines = body[..end - 1].split('\n');
     let first = lines.next().unwrap_or_default();
     let header: Header = serde_json::from_str(first).map_err(|_| Newer)?;
-    if header.strand < OLDEST {
+    if header.relecta < OLDEST {
         return Err(Older);
     }
-    if header.strand > FORMAT || serde_json::to_string(&header).ok().as_deref() != Some(first) {
+    if header.relecta > FORMAT || serde_json::to_string(&header).ok().as_deref() != Some(first) {
         return Err(Newer);
     }
     let changes = lines
@@ -107,7 +107,7 @@ pub(crate) fn device_dir(person: Id, device: &str) -> String {
 }
 
 pub(crate) fn share_name(person: Id, device: &str, number: u64, checksum: Id) -> String {
-    format!("{}/{number:06}-{}.strand", device_dir(person, device), checksum.short())
+    format!("{}/{number:06}-{}.relecta", device_dir(person, device), checksum.short())
 }
 
 pub(crate) fn text_name(person: Id, device: &str, sha256: Id) -> String {
@@ -127,8 +127,8 @@ pub(crate) fn place(root: &Path, name: &str, bytes: &[u8]) -> Result<()> {
     }
     let dir = target.parent().expect("names have folders");
     fs::create_dir_all(dir)?;
-    // OneDrive leaves out names that end like this, and Strand itself does too.
-    let tmp = dir.join(format!("~strand-{}.tmp", random_name()));
+    // OneDrive leaves out names that end like this, and Relecta itself does too.
+    let tmp = dir.join(format!("~relecta-{}.tmp", random_name()));
     let written = (|| {
         let mut file = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         file.write_all(bytes)?;
@@ -177,12 +177,12 @@ enum Place {
     Pdf(Id),
 }
 
-/// Only names that Strand itself would give.
+/// Only names that Relecta itself would give.
 fn place_of(name: &str) -> Option<Place> {
     let short = |s: &str| (s.len() == 16 && is_hex(s)).then(|| s.to_string());
     match name.split('/').collect::<Vec<_>>().as_slice() {
         [PEOPLE, person, device, file] => {
-            let (number, checksum) = file.strip_suffix(".strand")?.split_once('-')?;
+            let (number, checksum) = file.strip_suffix(".relecta")?.split_once('-')?;
             let place = Place::Share {
                 person: short(person)?,
                 device: Some(*device).filter(|d| is_device(d))?.to_string(),
@@ -360,7 +360,7 @@ pub(crate) fn inspect(folder: &Path) -> Result<Option<Id>> {
                 projects.insert(share.header.project);
             }
             Some(Err(Unreadable::Newer)) => {
-                return msg("This project was shared with a newer version of Strand. Please update.")
+                return msg("This project was shared with a newer version of Relecta. Please update.")
             }
             Some(Err(Unreadable::Older)) => return msg(OLD_PROJECT),
             _ => unreadable = true,
@@ -368,10 +368,10 @@ pub(crate) fn inspect(folder: &Path) -> Result<Option<Id>> {
     }
     let mut projects = projects.into_iter();
     match (projects.next(), projects.next()) {
-        (Some(_), Some(_)) => msg("There are two different Strand projects in that folder. Each needs a folder of its own."),
+        (Some(_), Some(_)) => msg("There are two different Relecta projects in that folder. Each needs a folder of its own."),
         (Some(one), None) => Ok(Some(one)),
         (None, _) if unreadable || folder.join(PEOPLE).exists() => {
-            msg("There is a Strand project in that folder, but it hasn't finished arriving on this computer. Try again in a while.")
+            msg("There is a Relecta project in that folder, but it hasn't finished arriving on this computer. Try again in a while.")
         }
         (None, _) if !files.is_empty() => {
             msg("That folder already has other files in it. Choose an empty folder.")

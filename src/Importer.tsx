@@ -26,7 +26,7 @@ export function Importer(props: {
     const bytes = new Uint8Array(await file.arrayBuffer());
     // PDFs may have a few stray bytes before their header.
     if (!new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")) {
-      throw new Error("Strand only takes PDFs. Save this file as a PDF first, then add that.");
+      throw new Error("Relecta only takes PDFs. Save this file as a PDF first, then add that.");
     }
     await api.holdFile(bytes);
     return bytes;
@@ -100,7 +100,7 @@ export function Importer(props: {
         ) : (
           <>
             <p className="warning">
-              Colleagues get this file itself, with everything in it. Strand can't take names out of a
+              Colleagues get this file itself, with everything in it. Relecta can't take names out of a
               PDF, so do that first, in the document it was made from. Black boxes drawn over words often leave the
               words underneath.
             </p>

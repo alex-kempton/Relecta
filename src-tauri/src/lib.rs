@@ -1,10 +1,10 @@
-//! Thin layer that lets the interface call `strand-core`.
+//! Thin layer that lets the interface call `relecta-core`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
-use strand_core::*;
+use relecta_core::*;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State};
 
@@ -61,14 +61,14 @@ impl App {
 /// An iPad app can't use a folder that OneDrive or Nextcloud keep up to date.
 /// Debug builds can try out on a computer what that is like.
 fn can_share() -> bool {
-    !(cfg!(mobile) || (cfg!(debug_assertions) && std::env::var_os("STRAND_LIKE_IPAD").is_some()))
+    !(cfg!(mobile) || (cfg!(debug_assertions) && std::env::var_os("RELECTA_LIKE_IPAD").is_some()))
 }
 
 fn data_dir(handle: &AppHandle) -> Reply<PathBuf> {
     handle.path().app_data_dir().map_err(|_| failure("Could not find where to keep projects."))
 }
 
-/// Strand keeps projects itself, so that none can end up in a synced folder.
+/// Relecta keeps projects itself, so that none can end up in a synced folder.
 fn projects_dir(handle: &AppHandle) -> Reply<PathBuf> {
     Ok(data_dir(handle)?.join("projects"))
 }
@@ -79,7 +79,7 @@ fn new_project(handle: &AppHandle) -> Reply<PathBuf> {
     Ok(dir.join(random_name()))
 }
 
-/// Where backups go on iPad: the part of Strand that the Files app shows.
+/// Where backups go on iPad: the part of Relecta that the Files app shows.
 fn backups_dir(handle: &AppHandle) -> Reply<PathBuf> {
     if cfg!(mobile) {
         handle.path().document_dir().map_err(|_| failure("Could not find where to keep backups."))
@@ -105,7 +105,7 @@ struct Kept {
     /// Private interpretations and unfinished field notes.
     private: usize,
     has_folder: bool,
-    /// Only an earlier Strand can open it.
+    /// Only an earlier Relecta can open it.
     old: bool,
 }
 
@@ -150,7 +150,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
     if !can_share() {
         for entry in std::fs::read_dir(backups_dir(&handle)?).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if name.ends_with(".strandbackup") {
+            if name.ends_with(".relectabackup") {
                 backups.push(name);
             }
         }
@@ -159,7 +159,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
     Ok(Home { projects, can_share: can_share(), backups })
 }
 
-/// Delete Strand's own copy of a project. Never one from an earlier version.
+/// Delete Relecta's own copy of a project. Never one from an earlier version.
 #[tauri::command(async)]
 fn remove_project(handle: AppHandle, path: String) -> Reply<()> {
     let path = Path::new(&path);
@@ -213,7 +213,7 @@ fn back_up(handle: AppHandle, app: Shared, path: Option<String>) -> Reply<String
     let project = app.project()?;
     let target = match path {
         Some(path) if can_share() => full_path(&path)?,
-        _ => free_place(&handle, project, "strandbackup")?,
+        _ => free_place(&handle, project, "relectabackup")?,
     };
     project.back_up(&target)?;
     Ok(name_of(&target))
@@ -502,7 +502,7 @@ fn menu(handle: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         let count = first.items()?.len();
         if count > 0 {
             first.remove_at(count - 1)?;
-            first.append(&MenuItem::with_id(handle, "quit", "Quit Strand", true, Some("CmdOrCtrl+Q"))?)?;
+            first.append(&MenuItem::with_id(handle, "quit", "Quit Relecta", true, Some("CmdOrCtrl+Q"))?)?;
         }
     }
     Ok(menu)
@@ -575,5 +575,5 @@ pub fn run() {
             receive
         ])
         .run(tauri::generate_context!())
-        .expect("could not start Strand");
+        .expect("could not start Relecta");
 }

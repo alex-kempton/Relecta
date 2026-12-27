@@ -33,10 +33,10 @@ test("interpretations are searched as they are shown", () => {
     return text.slice(start, end);
   };
   // How links and quotes are stored isn't found, and neither is an old name.
-  for (const query of ["strand", "111", ">", "hush"]) expect(hit(query)).toBe(null);
+  for (const query of ["relecta", "111", ">", "hush"]) expect(hit(query)).toBe(null);
   expect(hit("felt safe")).toBe("felt\n> safe");
   expect(hit("later")).toBe("Later");
-  expect(hit("interview")).toBe(`[Interview 1](strand:passage/${A}/4-9)`);
+  expect(hit("interview")).toBe(`[Interview 1](relecta:passage/${A}/4-9)`);
   expect(hit("see 😀")).toBe("See 😀");
   expect(shownText("", names).shown).toBe("\n");
 });

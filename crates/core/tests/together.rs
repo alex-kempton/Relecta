@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 
 use common::*;
-use strand_core::*;
+use relecta_core::*;
 
 fn messages(p: &Person) -> String {
     p.snap().messages.join("\n")
@@ -362,7 +362,7 @@ fn what_is_typed_while_a_deletion_arrives_is_kept() {
 fn what_was_typed_but_not_added_survives() {
     let mut t = team();
     t.ana.project.keep_typed(Some("{\"new\":\"Hush\"}")).unwrap();
-    let backup = t.dir.path().join("a.strandbackup");
+    let backup = t.dir.path().join("a.relectabackup");
     t.ana.project.back_up(&backup).unwrap();
     t.settle();
     assert!(!list(&t.ana.folder).values().any(|b| b.windows(4).any(|w| w == b"Hush")));
@@ -464,7 +464,7 @@ fn any_order_of_arrival_gives_the_same_project() {
     let expected = t.ana.snap().fingerprint;
     assert_eq!(t.ben.snap().fingerprint, expected);
     let all: Vec<(String, Vec<u8>)> = list(&t.ana.folder).into_iter().collect();
-    let first = all.iter().position(|(n, _)| n.ends_with(".strand")).unwrap();
+    let first = all.iter().position(|(n, _)| n.ends_with(".relecta")).unwrap();
     for seed in 0..12 {
         let mut dice = Dice(seed);
         let mut files = all.clone();
@@ -660,7 +660,7 @@ fn random_thinking(p: &mut Person, source: Id, id: Id, dice: &mut Dice) {
 fn the_rules_have_not_changed() {
     let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let golden = tests.join("golden");
-    if std::env::var_os("STRAND_NEW_GOLDEN").is_some() {
+    if std::env::var_os("RELECTA_NEW_GOLDEN").is_some() {
         let mut t = busy();
         let a = t.ana.project.add_code("Moved", RED, None).unwrap();
         let b = t.ana.project.add_code("Moved", RED, None).unwrap();
@@ -771,20 +771,6 @@ fn where_something_private_is_stays_here() {
     t.ben.project.put_in_folder(idea, None).unwrap();
     t.settle();
     assert_eq!(t.ana.idea(idea).folder, None);
-}
-
-#[test]
-fn a_project_from_version_5_goes_on_in_this_one() {
-    let dir = tempfile::TempDir::new().unwrap();
-    let root = dir.path().join("p");
-    drop(Project::create(&root, "Study", "Ana").unwrap());
-    let db = rusqlite::Connection::open(root.join("project.db")).unwrap();
-    db.execute("UPDATE settings SET value = '5' WHERE name = 'format'", []).unwrap();
-    assert!(strand_core::old_project(&root).is_none());
-    assert_eq!(Project::glance(&root).unwrap().name, "Study");
-    drop(Project::open(&root).unwrap());
-    let format: String = db.query_row("SELECT value FROM settings WHERE name = 'format'", [], |r| r.get(0)).unwrap();
-    assert_eq!(format, "6");
 }
 
 // ---- interpretations -----------------------------------------------------------
@@ -929,7 +915,7 @@ fn drafts_stay_here_but_are_in_a_backup() {
     let secret = t.ana.project.add_note(&note("Hush", "Mumble")).unwrap();
     let done = t.ana.project.add_note(&note("Done", "Said")).unwrap();
     let done = t.ana.project.finish_note(&done).unwrap();
-    let backup = t.dir.path().join("a.strandbackup");
+    let backup = t.dir.path().join("a.relectabackup");
     t.ana.project.back_up(&backup).unwrap();
     t.settle();
     let shared = list(&t.ana.folder);
@@ -952,13 +938,13 @@ fn drafts_stay_here_but_are_in_a_backup() {
 fn links_to_private_interpretations_lose_their_titles_here_too() {
     let mut t = team();
     let secret = t.ana.think("Secret", "x", true);
-    let link = format!("see [Secret](strand:interpretation/{secret})");
+    let link = format!("see [Secret](relecta:interpretation/{secret})");
     let e = t.ana.think("Open", &link, false);
     t.ana.rethink(e, |i| i.status = format!("rejected\n{link}")).unwrap();
     t.ana.project.add_evidence(e, t.source, 2, 7, "never", Bearing::Unsure, &link).unwrap();
     t.ana.share();
     let shared = list(&t.ana.folder);
-    assert!(shared.values().any(|b| String::from_utf8_lossy(b).contains("see [interpretation](strand:interpretation/")));
+    assert!(shared.values().any(|b| String::from_utf8_lossy(b).contains("see [interpretation](relecta:interpretation/")));
     assert!(!shared.values().any(|b| String::from_utf8_lossy(b).contains("Secret")));
 }
 
@@ -1059,7 +1045,7 @@ fn a_damaged_pdf_is_fetched_again_and_holds_nothing_up() {
     let name = format!("{}.pdf", Id::of(PDF));
     fs::write(t.dir.path().join("Ben/pdfs").join(&name), b"%PDF-1.4 as it l").unwrap();
     assert!(t.ben.project.source_pdf(t.source).is_err());
-    let backup = t.dir.path().join("b.strandbackup");
+    let backup = t.dir.path().join("b.relectabackup");
     t.ben.project.back_up(&backup).unwrap();
     assert_eq!(t.ben.snap().without_pdf, [t.source]);
     t.ben.receive();
@@ -1085,9 +1071,9 @@ fn projects_from_before_are_left_alone() {
     let root = dir.path().join("p");
     drop(Project::create(&root, "Old study", "Ana").unwrap());
     let db = rusqlite::Connection::open(root.join("project.db")).unwrap();
-    for old in ["4", "3", "2"] {
+    for old in ["6", "5", "4", "3", "2"] {
         db.execute("UPDATE settings SET value = ?1 WHERE name = 'format'", [old]).unwrap();
-        assert_eq!(strand_core::old_project(&root).as_deref(), Some("Old study"));
+        assert_eq!(relecta_core::old_project(&root).as_deref(), Some("Old study"));
         assert!(Project::open(&root).err().unwrap().to_string().contains("earlier version"));
     }
     drop(db);
@@ -1095,7 +1081,7 @@ fn projects_from_before_are_left_alone() {
     let error = Project::open(&root).err().unwrap().to_string();
     assert!(error.contains("earlier version"), "{error}");
     assert!(Project::glance(&root).is_err());
-    assert_eq!(strand_core::old_project(&root).as_deref(), Some("Old study"));
+    assert_eq!(relecta_core::old_project(&root).as_deref(), Some("Old study"));
     // Nor a backup of one.
     let restored = dir.path().join("restored");
     let error = Project::restore(&root.join("project.db"), &restored).err().unwrap().to_string();
@@ -1172,10 +1158,10 @@ fn duplicates_and_strays_are_ignored_and_mentioned() {
     let name = t.ana.latest_share();
     let bytes = fs::read(t.ben.folder.join(&name)).unwrap();
     let before = t.ben.snap().fingerprint;
-    let stem = name.strip_suffix(".strand").unwrap();
+    let stem = name.strip_suffix(".relecta").unwrap();
     for stray in [
-        format!("{stem} (conflicted copy 2027-01-08 101112).strand"),
-        format!("{stem}-ANAS-LAPTOP.strand"),
+        format!("{stem} (conflicted copy 2027-01-08 101112).relecta"),
+        format!("{stem}-ANAS-LAPTOP.relecta"),
         "people/notes.docx".into(),
         "holiday.jpg".into(),
     ] {
@@ -1187,7 +1173,7 @@ fn duplicates_and_strays_are_ignored_and_mentioned() {
     // Clutter isn't worth a message.
     put(&t.ben.folder, ".DS_Store", b"x");
     put(&t.ben.folder, "people/desktop.ini", b"x");
-    put(&t.ben.folder, "people/~strand-123.tmp", b"x");
+    put(&t.ben.folder, "people/~relecta-123.tmp", b"x");
     t.ben.receive();
     assert_eq!(messages(&t.ben), "");
     assert_eq!(t.ben.snap().fingerprint, before);
@@ -1200,7 +1186,7 @@ fn a_restored_backup_never_reuses_a_number() {
     let mut t = team();
     t.ana.project.add_code("Before", RED, None).unwrap();
     let private = t.ana.think("Secret", "mine", true);
-    let backup = t.dir.path().join("a.strandbackup");
+    let backup = t.dir.path().join("a.relectabackup");
     t.ana.project.back_up(&backup).unwrap();
     t.ana.project.add_code("After", RED, None).unwrap();
     t.settle();
@@ -1221,7 +1207,7 @@ fn a_restored_backup_never_reuses_a_number() {
     assert_eq!(t.ben.state().codes.len(), 3);
 }
 
-/// The whole computer was put back, so Strand wasn't told.
+/// The whole computer was put back, so Relecta wasn't told.
 #[test]
 fn a_computer_that_was_put_back_becomes_a_new_device() {
     for caught_up in [true, false] {
@@ -1317,7 +1303,7 @@ fn a_source_can_be_taken_back_until_it_is_shared() {
     assert!(t.ana.state().evidence.is_empty());
     // The code, and the interpretation with its first version.
     assert_eq!(t.ana.snap().unshared, 3);
-    // No trace, in Strand's own storage either.
+    // No trace, in Relecta's own storage either.
     let traces: Vec<String> = list(&t.dir.path().join("Ana"))
         .into_iter()
         .filter(|(_, b)| b.windows(name.len()).any(|w| w == name.as_bytes()) || b == b"%PDF-1.4 original")

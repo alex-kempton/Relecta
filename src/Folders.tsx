@@ -34,7 +34,7 @@ export function Foldered<T extends Item>(props: Common & { items: T[]; children:
   const [editing, setEditing] = useState<Folder | null>(null);
   /** The folder something is held over; empty for outside any folder. */
   const [over, setOver] = useState<string | null>(null);
-  const kind = `application/x-strand-${holds}`;
+  const kind = `application/x-relecta-${holds}`;
   const folders = foldersFor(snap, holds);
 
   const toggle = (id: string) => {

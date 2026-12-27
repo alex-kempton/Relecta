@@ -13,7 +13,7 @@ export interface Source {
   pages: number[];
   added_by: string;
   added_at: string;
-  /** For a field note that was written in Strand. */
+  /** For a field note that was written in Relecta. */
   note: { date: string; place: string } | null;
 }
 export type Field =
@@ -152,7 +152,7 @@ export interface Kept {
   /** Private interpretations and unfinished field notes. */
   private: number;
   has_folder: boolean;
-  /** Made with an earlier version of Strand. */
+  /** Made with an earlier version of Relecta. */
   old: boolean;
 }
 export interface Home {
@@ -181,9 +181,9 @@ export const api = {
   openProject: (path: string) => invoke<Snapshot>("open_project", { path }),
   joinProject: (folder: string) => invoke<Snapshot>("join_project", { folder }),
   restoreBackup: (path: string) => invoke<Snapshot>("restore_backup", { path }),
-  /** Without a path, Strand chooses the place. Returns the file's name. */
+  /** Without a path, Relecta chooses the place. Returns the file's name. */
   backUp: (path: string | null) => invoke<string>("back_up", { path }),
-  /** A Word document. Without a path, Strand chooses the place. Returns the file's name. */
+  /** A Word document. Without a path, Relecta chooses the place. Returns the file's name. */
   saveDocument: async (path: string | null, replace: boolean, document: Uint8Array) => {
     await api.holdFile(document);
     return invoke<string>("save_document", { path, replace });

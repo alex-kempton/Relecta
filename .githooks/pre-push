@@ -1,7 +1,7 @@
 #!/bin/sh
 # Claude may only push commits it has reviewed. Pushes by people aren't held up.
 [ -n "$CLAUDECODE" ] || exit 0
-reviewed=$(git rev-parse --git-path strand-reviewed)
+reviewed=$(git rev-parse --git-path relecta-reviewed)
 while read -r _ commit _ _; do
   # All zeros: something is deleted.
   case $commit in *[!0]*) ;; *) continue ;; esac

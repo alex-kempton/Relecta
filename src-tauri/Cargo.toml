@@ -1,10 +1,10 @@
 [package]
-name = "strand"
+name = "relecta"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "strand_app"
+name = "relecta_app"
 # The iPad app links this as a static library.
 crate-type = ["staticlib", "cdylib", "rlib"]
 
@@ -13,7 +13,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-strand-core = { path = "../crates/core" }
+relecta-core = { path = "../crates/core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde_json = "1"

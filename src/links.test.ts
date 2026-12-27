@@ -17,17 +17,17 @@ test("links survive being written and read, whatever the name", () => {
 
 test("a link to an interpretation never holds its title", () => {
   expect(writeLink("Doubts about Ben", { kind: "interpretation", id: B })).toBe(
-    `[interpretation](strand:interpretation/${B})`,
+    `[interpretation](relecta:interpretation/${B})`,
   );
 });
 
 test("only links to things in the project count", () => {
-  expect(findLinks(`[x](https://evil.example) [x](strand:code/../../etc) [x](strand:run/${A})`)).toEqual([]);
+  expect(findLinks(`[x](https://evil.example) [x](relecta:code/../../etc) [x](relecta:run/${A})`)).toEqual([]);
 });
 
 test("a quote is added as a block with a link back", () => {
   const text = addBlock("Idea\n", quoteBlock("two\nlines", source, 45, 54));
-  expect(text).toBe(`Idea\n\n> two\n> lines\n> [Interview (1), p. 2](strand:passage/${A}/45-54)\n\n`);
+  expect(text).toBe(`Idea\n\n> two\n> lines\n> [Interview (1), p. 2](relecta:passage/${A}/45-54)\n\n`);
   expect(quotedPassages([writing(text)], source)).toMatchObject([{ start: 45, end: 54 }]);
   expect(mentionedIn([writing(text)], "source", A)).toHaveLength(1);
   expect(mentionedIn([writing(text)], "code", A)).toHaveLength(0);

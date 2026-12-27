@@ -1,5 +1,5 @@
 //! What someone with access to the shared folder could put in it, bypassing
-//! Strand. Ana is the victim; Mallory writes files under Ben's name.
+//! Relecta. Ana is the victim; Mallory writes files under Ben's name.
 
 mod common;
 
@@ -7,7 +7,7 @@ use std::fs;
 
 use common::*;
 use serde_json::{json, Value};
-use strand_core::*;
+use relecta_core::*;
 
 const DEVICE: &str = "00000000deadbeef";
 const AT: &str = "2027-01-08T09:15:02.123456Z";
@@ -31,18 +31,18 @@ impl Scene {
     fn ben(&self) -> Id {
         self.t.ben.snap().me.unwrap()
     }
-    /// A line as Strand would write it, from the parts given in order.
+    /// A line as Relecta would write it, from the parts given in order.
     fn line(&self, parts: &str) -> String {
         format!(r#"{{{parts},"by":"{}","on":"{DEVICE}","at":"{AT}"}}"#, self.ben())
     }
     fn push(&mut self, lines: &[String]) -> String {
-        self.push_as(5, lines)
+        self.push_as(7, lines)
     }
     fn push_as(&mut self, format: u32, lines: &[String]) -> String {
         self.number += 1;
-        // In the order Strand writes it.
+        // In the order Relecta writes it.
         let header = format!(
-            r#"{{"strand":{format},"project":"{}","person":"{}","device":"{DEVICE}","number":{},"previous":null}}"#,
+            r#"{{"relecta":{format},"project":"{}","person":"{}","device":"{DEVICE}","number":{},"previous":null}}"#,
             self.t.ana.snap().id, self.ben(), self.number
         );
         let mut body = format!("{header}\n");
@@ -50,7 +50,7 @@ impl Scene {
         let sha = Id::of(body.as_bytes());
         body.push_str(&format!("{{\"changes\":{},\"sha256\":\"{sha}\"}}\n", lines.len()));
         let name = format!(
-            "people/{}/{DEVICE}/{:06}-{}.strand",
+            "people/{}/{DEVICE}/{:06}-{}.relecta",
             self.ben().short(), self.number, sha.short()
         );
         put(&self.t.ana.folder, &name, body.as_bytes());
@@ -82,7 +82,7 @@ fn well_formed_forgeries_show_that_these_tests_work() {
 }
 
 #[test]
-fn changes_strand_would_never_make_are_refused() {
+fn changes_relecta_would_never_make_are_refused() {
     let mut s = scene();
     let (code, e, source, ben) = (s.code, s.idea, s.t.source, s.ben());
     let ana = s.t.ana.snap().me.unwrap();
@@ -261,7 +261,7 @@ fn files_from_a_newer_version_wait_for_an_update() {
     let mut s = scene();
     let before = s.t.ana.snap().fingerprint;
     let note = s.line(r#""change":"note","text":"x""#);
-    s.push_as(7, std::slice::from_ref(&note));
+    s.push_as(8, std::slice::from_ref(&note));
     let line = s.line(r#""change":"add-video","title":"x""#);
     s.push(&[line, note.clone()]);
     // A field this version doesn't know must not be quietly dropped.
@@ -283,7 +283,7 @@ fn a_file_must_be_where_it_says_it_belongs() {
     put(&s.t.ana.folder, &moved, &bytes);
     s.t.ana.receive();
     assert_eq!(s.t.ana.state().codes.len(), 1);
-    assert!(s.t.ana.snap().messages[0].contains("Strand ignores"));
+    assert!(s.t.ana.snap().messages[0].contains("Relecta ignores"));
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn a_file_of_another_project_is_ignored() {
     s.t.ana.receive();
     assert_eq!(s.t.ana.snap().fingerprint, before);
     let messages = s.t.ana.snap().messages.join("\n");
-    assert!(messages.contains("Strand ignores"), "{messages} {foreign}");
+    assert!(messages.contains("Relecta ignores"), "{messages} {foreign}");
     let error = Project::join(s.t.ana.folder.to_str().unwrap(), &s.t.dir.path().join("n")).err().unwrap();
     assert!(error.to_string().contains("two different"), "{error}");
 }
@@ -327,7 +327,7 @@ fn leaks(t: &Team, secret: &str) -> Vec<String> {
 fn what_is_private_is_never_shared() {
     let mut t = team();
     let secret = t.ana.think("Hush", "Mumble", true);
-    let link = format!("See [Hush](strand:interpretation/{secret}).");
+    let link = format!("See [Hush](relecta:interpretation/{secret}).");
     let open = t.ana.think("Open", &link, false);
     let c = t.ana.project.add_code("Trust", RED, None).unwrap();
     t.ana.define(c, &link);
@@ -345,7 +345,7 @@ fn what_is_private_is_never_shared() {
     for word in ["Hush", "Mumble", "Whispered", &evidence.to_string(), &rival.to_string(), &gone.to_string()] {
         assert_eq!(leaks(&t, word), Vec::<String>::new());
     }
-    assert_eq!(t.ben.idea(open).text, format!("See [interpretation](strand:interpretation/{secret}).\n"));
+    assert_eq!(t.ben.idea(open).text, format!("See [interpretation](relecta:interpretation/{secret}).\n"));
     assert_eq!(t.ben.state().interpretations.len(), 1);
     let private = &t.ana.project.history(Some(secret), 9).unwrap()[0];
     assert!(private.message.ends_with("(private)"));
@@ -501,7 +501,7 @@ fn something_shared_after_a_backup_does_not_become_private_again() {
     add(&mut t, other, 1, "I");
     let folder = t.ana.project.add_folder("Quiet", Holds::Interpretations).unwrap();
     t.ana.project.put_in_folder(m, Some(folder)).unwrap();
-    let backup = t.dir.path().join("a.strandbackup");
+    let backup = t.dir.path().join("a.relectabackup");
     let regretted = add(&mut t, m, 7, "I never");
     t.ana.project.back_up(&backup).unwrap();
     t.ana.project.remove_evidence(regretted).unwrap();
@@ -534,7 +534,7 @@ fn something_shared_after_a_backup_does_not_become_private_again() {
 #[test]
 fn backups_stay_out_of_the_shared_folder() {
     let t = team();
-    let target = t.ana.folder.join("people/a.strandbackup");
+    let target = t.ana.folder.join("people/a.relectabackup");
     assert!(t.ana.project.back_up(&target).is_err());
     assert!(!target.exists());
 }
@@ -559,7 +559,7 @@ fn documents_are_saved_whole_and_only_where_they_belong() {
 fn damaged_and_doctored_backups_are_refused() {
     let mut t = team();
     t.ana.project.add_note(&note("Waiting room", "Quiet.")).unwrap();
-    let good = t.dir.path().join("a.strandbackup");
+    let good = t.dir.path().join("a.relectabackup");
     t.ana.project.back_up(&good).unwrap();
     let bytes = fs::read(&good).unwrap();
     let root = t.dir.path().join("again");
@@ -571,7 +571,7 @@ fn damaged_and_doctored_backups_are_refused() {
     let mut unreadable = bytes.clone();
     unreadable[at] = b'[';
     for bad in [b"hello".to_vec(), bytes[..bytes.len() / 2].to_vec(), doctored, unreadable] {
-        let file = t.dir.path().join("b.strandbackup");
+        let file = t.dir.path().join("b.relectabackup");
         fs::write(&file, bad).unwrap();
         assert!(Project::restore(&file, &root).is_err());
         assert!(!root.exists());
@@ -597,20 +597,20 @@ fn folders_that_hold_something_else_are_refused() {
         fs::create_dir(folder.join("objects")).unwrap();
     }, "earlier version");
     refused(&|| put(&folder, "project.json", b"{}"), "earlier version");
-    let share = |strand: u32| {
+    let share = |relecta: u32| {
         let id = "0".repeat(64);
         let mut body = format!(
-            "{{\"strand\":{strand},\"project\":\"{id}\",\"person\":\"{id}\",\"device\":\"{DEVICE}\",\"number\":1,\"previous\":null}}\n"
+            "{{\"relecta\":{relecta},\"project\":\"{id}\",\"person\":\"{id}\",\"device\":\"{DEVICE}\",\"number\":1,\"previous\":null}}\n"
         );
         let sha = Id::of(body.as_bytes());
         body.push_str(&format!("{{\"changes\":0,\"sha256\":\"{sha}\"}}\n"));
-        (format!("people/{}/{DEVICE}/000001-{}.strand", &id[..16], sha.short()), body)
+        (format!("people/{}/{DEVICE}/000001-{}.relecta", &id[..16], sha.short()), body)
     };
-    for (strand, why) in [(4, "earlier version"), (7, "newer version")] {
-        let (name, body) = share(strand);
+    for (relecta, why) in [(6, "earlier version"), (8, "newer version")] {
+        let (name, body) = share(relecta);
         refused(&|| put(&folder, &name, body.as_bytes()), why);
     }
-    refused(&|| put(&folder, "people/0123456789abcdef/0123456789abcdef/000001-0123456789abcdef.strand", b""), "finished arriving");
+    refused(&|| put(&folder, "people/0123456789abcdef/0123456789abcdef/000001-0123456789abcdef.relecta", b""), "finished arriving");
     let own = t.dir.path().join("Ana");
     assert!(t.ana.project.connect(own.to_str().unwrap()).is_err());
     assert!(t.ana.project.connect("relative").is_err());
@@ -632,7 +632,7 @@ fn other_users_of_the_computer_cannot_read_projects() {
 
 #[test]
 fn files_are_sealed_as_documented() {
-    // Guards these tests: a file made by hand is otherwise like Strand's.
+    // Guards these tests: a file made by hand is otherwise like Relecta's.
     let t = team();
     let bytes = fs::read(t.ana.folder.join(t.ana.latest_share())).unwrap();
     let text = String::from_utf8(bytes.clone()).unwrap();

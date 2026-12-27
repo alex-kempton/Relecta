@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev webkit2gtk-driver librsvg2-dev libxdo-dev xvfb
       - run: npm ci
       - run: npm test
-      - run: cargo test -p strand-core -- --include-ignored
+      - run: cargo test -p relecta-core -- --include-ignored
       - run: npm run tauri build -- --debug --no-bundle
       - name: Two people working together
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1400x1200x24" npm run e2e
@@ -38,11 +38,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: cargo test -p strand-core -- --include-ignored
+      - run: cargo test -p relecta-core -- --include-ignored
       - run: npm run tauri build -- --debug --bundles app
       - name: The app starts and stays open
         run: |
-          target/debug/bundle/macos/Strand.app/Contents/MacOS/strand &
+          target/debug/bundle/macos/Relecta.app/Contents/MacOS/relecta &
           sleep 15
           kill -0 $!
 
@@ -64,7 +64,7 @@ jobs:
       - name: Freezing, combining and storage work on iPadOS
         env:
           CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER: xcrun simctl spawn booted
-        run: cargo test -p strand-core --target aarch64-apple-ios-sim -- --include-ignored
+        run: cargo test -p relecta-core --target aarch64-apple-ios-sim -- --include-ignored
       - run: npm run tauri ios init -- --ci
       - run: npm run tauri ios build -- --debug --target aarch64-sim --ci
       - name: The app starts and stays open
@@ -73,9 +73,9 @@ jobs:
           # Without this, people can't get at their backups.
           plutil -extract UIFileSharingEnabled raw "$app/Info.plist" | grep true
           xcrun simctl install "$IPAD" "$app"
-          xcrun simctl launch "$IPAD" org.strand.coding
+          xcrun simctl launch "$IPAD" org.relecta.relecta
           sleep 20
-          xcrun simctl spawn "$IPAD" launchctl list | grep org.strand.coding
+          xcrun simctl spawn "$IPAD" launchctl list | grep org.relecta.relecta
           xcrun simctl io "$IPAD" screenshot ipad.png
       - uses: actions/upload-artifact@v4
         with: { name: ipad-screenshot, path: ipad.png }

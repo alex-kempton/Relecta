@@ -1,5 +1,5 @@
 // What was typed but not added or saved yet. It is kept with the project, on this
-// computer only, so that looking at something else or closing Strand doesn't lose it.
+// computer only, so that looking at something else or closing Relecta doesn't lose it.
 
 import { api } from "./api";
 

@@ -1,6 +1,6 @@
 use unicode_normalization::UnicodeNormalization;
 
-/// Put text into the one canonical shape Strand freezes: NFC, `\n` line
+/// Put text into the one canonical shape Relecta freezes: NFC, `\n` line
 /// endings, no control characters, no trailing spaces.
 pub fn normalise(text: &str) -> String {
     let text = plain(text);

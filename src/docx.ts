@@ -1,4 +1,4 @@
-// Writes Word documents. Only what Strand needs: headings, paragraphs and quotes.
+// Writes Word documents. Only what Relecta needs: headings, paragraphs and quotes.
 // Nothing about the computer or the user goes into the file besides these.
 
 export type Style = "Title" | "Heading1" | "Heading2" | "Heading3" | "Normal" | "Quote" | "Citation" | "Note";

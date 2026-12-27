@@ -9,9 +9,9 @@ use crate::error::{msg, Result};
 use crate::id::{is_hex, Id};
 
 /// Files and projects say which format they are in. Others are refused.
-pub const FORMAT: u32 = 6;
-/// Version 6 only added folders, so everything in version 5 still means the same.
-pub const OLDEST: u32 = 5;
+pub const FORMAT: u32 = 7;
+/// The oldest one that can still be used. In version 7, everything got the name Relecta.
+pub const OLDEST: u32 = 7;
 
 // These limits are part of the format: a change that one computer accepts must
 // be accepted by all.
@@ -89,7 +89,7 @@ pub(crate) enum What {
         length: usize,
         pages: Vec<usize>,
         extractor: String,
-        /// For a field note that was written in Strand.
+        /// For a field note that was written in Relecta.
         note: Option<Observed>,
     },
     AddCode { name: String, definition: String, colour: String, parent: Option<Id> },
@@ -132,7 +132,7 @@ impl Change {
         Ok(serde_json::to_string(self)?)
     }
 
-    /// `None` unless this is exactly the line Strand itself would write. That
+    /// `None` unless this is exactly the line Relecta itself would write. That
     /// rules out unknown fields, which would otherwise be silently ignored.
     pub fn parse(line: &str) -> Option<Change> {
         let change: Change = serde_json::from_str(line).ok()?;
@@ -363,7 +363,7 @@ fn is_time(text: &str) -> bool {
 
 /// Links to interpretations must not carry a title, because they may be private.
 pub(crate) fn hide_titles(text: &str) -> String {
-    const TARGET: &str = "](strand:interpretation/";
+    const TARGET: &str = "](relecta:interpretation/";
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find(TARGET) {
@@ -397,7 +397,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_strands_own_spelling_is_understood() {
+    fn only_relectas_own_spelling_is_understood() {
         let at = time_text(time::OffsetDateTime::now_utc());
         let device = "0123456789abcdef".to_string();
         let id = Id::of(b"x");
@@ -421,9 +421,9 @@ mod tests {
     fn links_to_interpretations_lose_their_titles() {
         let id = Id::of(b"x");
         for (before, after) in [
-            ("see [Secret](strand:interpretation/ID) and [Trust](strand:code/ID)", "see [interpretation](strand:interpretation/ID) and [Trust](strand:code/ID)"),
-            ("[Secret [x] y](strand:interpretation/ID)[b](strand:interpretation/ID)", "[interpretation](strand:interpretation/ID)[interpretation](strand:interpretation/ID)"),
-            ("ok\nSecret](strand:interpretation/ID)", "ok\n[interpretation](strand:interpretation/ID)"),
+            ("see [Secret](relecta:interpretation/ID) and [Trust](relecta:code/ID)", "see [interpretation](relecta:interpretation/ID) and [Trust](relecta:code/ID)"),
+            ("[Secret [x] y](relecta:interpretation/ID)[b](relecta:interpretation/ID)", "[interpretation](relecta:interpretation/ID)[interpretation](relecta:interpretation/ID)"),
+            ("ok\nSecret](relecta:interpretation/ID)", "ok\n[interpretation](relecta:interpretation/ID)"),
         ] {
             let with = |t: &str| t.replace("ID", &id.to_string());
             assert_eq!(hide_titles(&with(before)), with(after));

@@ -1,6 +1,6 @@
 ---
 name: review-before-push
-description: Review Strand's unpushed commits for security, privacy and code quality. Use before every git push of Strand, and when asked for a review.
+description: Review Relecta's unpushed commits for security, privacy and code quality. Use before every git push of Relecta, and when asked for a review.
 ---
 # Review before push
 
@@ -24,7 +24,7 @@ test where possible, before calling it one.
   path, but don't write those into any file.
 - Private interpretations, their titles, unfinished field notes and unshared work never
   reach the shared folder, not through links, notes, history, errors or temporary files.
-- Strand contacts no servers. Nothing sensitive goes into logs.
+- Relecta contacts no servers. Nothing sensitive goes into logs.
 - What the interface and README promise about privacy is still true.
 
 ## Quality
@@ -36,14 +36,14 @@ test where possible, before calling it one.
 
 ## Tests
 Run all of them, independent ones at the same time: `npm test`, `npx tsc --noEmit`,
-`cargo test -p strand-core -- --include-ignored`,
-`cargo clippy -p strand-core -p strand --all-targets`, the debug build, and on Linux
+`cargo test -p relecta-core -- --include-ignored`,
+`cargo clippy -p relecta-core -p relecta --all-targets`, the debug build, and on Linux
 the end-to-end test (see README).
 
 ## Finish
 1. Fix clear problems, commit, and review those fixes too. Ask the user about real
    choices, and about any privacy risk that can't be ruled out. Don't push meanwhile.
 2. When nothing is open, record the reviewed commit:
-   `git rev-parse HEAD >> "$(git rev-parse --git-path strand-reviewed)"`
+   `git rev-parse HEAD >> "$(git rev-parse --git-path relecta-reviewed)"`
 3. Push only if the user has asked for that.
 4. Tell the user in a few plain lines what was checked, found, fixed and not tested.

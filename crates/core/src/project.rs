@@ -167,7 +167,7 @@ impl Project {
             db.query_row("SELECT line FROM changes WHERE id = ?1", [id], |r| r.get(0))?;
         let name = match Change::parse(&line).map(|c| c.what) {
             Some(What::CreateProject { name }) => name,
-            _ => return msg("That isn't a Strand project."),
+            _ => return msg("That isn't a Relecta project."),
         };
         let private = "SELECT (SELECT count(*) FROM private WHERE old = 0 AND line LIKE '{\"change\":\"add-interpretation\"%')
             + (SELECT count(*) FROM notes WHERE source IS NULL)
@@ -181,7 +181,7 @@ impl Project {
     }
 
     fn load(store: Store) -> Result<Self> {
-        let Some(id) = store.get_id("project")? else { return msg("That isn't a Strand project.") };
+        let Some(id) = store.get_id("project")? else { return msg("That isn't a Relecta project.") };
         let mut project = Project {
             root: store.root.clone(),
             me: None,
@@ -231,7 +231,7 @@ impl Project {
     }
 
     fn id(&self) -> Result<Id> {
-        self.store.get_id("project")?.ok_or_else(|| Error::Message("That isn't a Strand project.".into()))
+        self.store.get_id("project")?.ok_or_else(|| Error::Message("That isn't a Relecta project.".into()))
     }
 
     // ---- reading ------------------------------------------------------------
@@ -313,7 +313,7 @@ impl Project {
     fn require_me(&self) -> Result<Id> {
         match self.me {
             Some(me) => Ok(me),
-            None => msg("Tell Strand who you are in this project first."),
+            None => msg("Tell Relecta who you are in this project first."),
         }
     }
 
@@ -534,7 +534,7 @@ impl Project {
         let about = if place.is_empty() { written } else { format!("{written}, {place}") };
         let (pages, pdf) = pdf::make(&title, &about, &text)?;
         // The text is known already, so it isn't read back from the PDF.
-        let new = NewSource { title, pages, extractor: "strand field note".into() };
+        let new = NewSource { title, pages, extractor: "relecta field note".into() };
         let source = self.add_pdf(new, Some(Observed { date: note.date, place }), &pdf)?;
         self.store.db.execute("UPDATE notes SET source = ?2 WHERE id = ?1", [id, &source.to_string()])?;
         Ok(source)
@@ -1136,11 +1136,11 @@ impl Project {
         let folder = Path::new(folder.trim());
         if let Some(other) = folder::inspect(folder)? {
             if other != self.id()? {
-                return msg("That folder holds a different Strand project.");
+                return msg("That folder holds a different Relecta project.");
             }
         }
         if folder.canonicalize()?.starts_with(self.root.canonicalize()?) {
-            return msg("That is where Strand keeps its own files. Choose another folder.");
+            return msg("That is where Relecta keeps its own files. Choose another folder.");
         }
         let Some(name) = folder.to_str() else { return msg("That folder's name can't be used.") };
         self.store.at_once(|| {
@@ -1158,7 +1158,7 @@ impl Project {
     pub fn join(folder: &str, root: &Path) -> Result<Self> {
         let folder = folder.trim();
         let Some(id) = folder::inspect(Path::new(folder))? else {
-            return msg("There is no Strand project in that folder. If it was just shared with you, it may still be arriving.");
+            return msg("There is no Relecta project in that folder. If it was just shared with you, it may still be arriving.");
         };
         if root.exists() {
             return msg("There is already something in that place.");
@@ -1415,7 +1415,7 @@ impl Project {
     fn prepare(&self, me: Id, lines: &[String]) -> Result<()> {
         let number = self.next()?;
         let header = Header {
-            strand: FORMAT,
+            relecta: FORMAT,
             project: self.id()?,
             person: me,
             device: self.device.clone(),
@@ -1424,7 +1424,7 @@ impl Project {
         };
         let (checksum, body) = folder::write_share(&header, lines)?;
         if folder::read_share(&body).is_err() {
-            return msg("Strand couldn't read back its own file, so nothing was shared.");
+            return msg("Relecta couldn't read back its own file, so nothing was shared.");
         }
         let name = folder::share_name(me, &self.device, number, checksum);
         let sql = "INSERT INTO outgoing (number, name, body) VALUES ((SELECT ifnull(max(number), 0) + 1 FROM outgoing), ?1, ?2)";
@@ -1544,7 +1544,7 @@ impl Project {
             out.push(format!("Waiting for an earlier file from {who}."));
         }
         for (who, files, _) in count(self.seen.incomplete.iter().map(owner).collect()) {
-            out.push(format!("{files} from {who} hasn't arrived completely, or is damaged. Strand keeps trying."));
+            out.push(format!("{files} from {who} hasn't arrived completely, or is damaged. Relecta keeps trying."));
         }
         let held = self.known.held();
         if held > 0 {
@@ -1552,10 +1552,10 @@ impl Project {
         }
         let pdfs = self.store.pdf_ids()?;
         for source in self.state.sources.iter().filter(|s| !pdfs.contains(&s.pdf)) {
-            out.push(format!("The PDF of \u{201c}{}\u{201d} isn't here yet, or was damaged. Strand keeps looking for it in the shared folder.", source.title));
+            out.push(format!("The PDF of \u{201c}{}\u{201d} isn't here yet, or was damaged. Relecta keeps looking for it in the shared folder.", source.title));
         }
         for (who, files, _) in count(self.seen.newer.iter().map(owner).collect()) {
-            out.push(format!("{files} from {who} can only be read by a newer version of Strand. Please update."));
+            out.push(format!("{files} from {who} can only be read by a newer version of Relecta. Please update."));
         }
         for (who, files, n) in count(self.seen.gone.iter().map(owner).collect()) {
             let verb = if n == 1 { "is" } else { "are" };
@@ -1566,14 +1566,14 @@ impl Project {
             refused.push(self.store.file_of(id)?.as_ref().map_or_else(|| "someone".into(), owner));
         }
         for (who, _, n) in count(refused) {
-            out.push(format!("{n} change(s) in files from {who} were refused, because Strand itself would never make them."));
+            out.push(format!("{n} change(s) in files from {who} were refused, because Relecta itself would never make them."));
         }
         if let Some(first) = self.seen.unexpected.first() {
             let more = match self.seen.unexpected.len() {
                 1 => String::new(),
                 n => format!(" and {} other file(s)", n - 1),
             };
-            out.push(format!("Strand ignores \u{201c}{first}\u{201d}{more} in the shared folder, because it isn't part of the project."));
+            out.push(format!("Relecta ignores \u{201c}{first}\u{201d}{more} in the shared folder, because it isn't part of the project."));
         }
         Ok(out)
     }
@@ -1602,19 +1602,19 @@ impl Project {
     }
 
     /// Put a file that may hold private things where someone wants it: whole or not at
-    /// all, and never where colleagues or Strand itself would find it.
+    /// all, and never where colleagues or Relecta itself would find it.
     fn place_outside(&self, target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
         let Some(dir) = target.parent().and_then(|d| d.canonicalize().ok()) else {
             return msg("That folder doesn't exist.");
         };
         let shared = self.store.get("folder")?.and_then(|f| Path::new(&f).canonicalize().ok());
         if shared.is_some_and(|shared| dir.starts_with(shared)) {
-            return msg("That is the shared folder, where only Strand's own files belong. Save it somewhere else.");
+            return msg("That is the shared folder, where only Relecta's own files belong. Save it somewhere else.");
         }
         if dir.starts_with(self.root.canonicalize()?) {
-            return msg("Save it outside Strand's own storage.");
+            return msg("Save it outside Relecta's own storage.");
         }
-        let tmp = dir.join(format!("~strand-{}.tmp", random_name()));
+        let tmp = dir.join(format!("~relecta-{}.tmp", random_name()));
         let written = (|| {
             write(&tmp)?;
             fs::File::open(&tmp)?.sync_all()?;
@@ -1639,12 +1639,12 @@ impl Project {
         if root.exists() {
             return msg("There is already something in that place.");
         }
-        let unreadable = |_| Error::Message("That file isn't a Strand backup, or it is damaged.".into());
+        let unreadable = |_| Error::Message("That file isn't a Relecta backup, or it is damaged.".into());
         let from = Connection::open_with_flags(backup, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(unreadable)?;
         from.execute_batch("PRAGMA trusted_schema = OFF;").map_err(unreadable)?;
         check_format(&from).map_err(|e| match e {
             Error::Message(m) if m.contains("newer") || m == OLD_PROJECT => Error::Message(m),
-            _ => Error::Message("That file isn't a Strand backup, or it is damaged.".into()),
+            _ => Error::Message("That file isn't a Relecta backup, or it is damaged.".into()),
         })?;
         let restored = (|| {
             let store = Store::create(root)?;
@@ -1692,7 +1692,7 @@ impl Project {
                 let (id, body): (String, Vec<u8>) = (r.get(0)?, r.get(1)?);
                 let id = id.parse::<Id>().ok().filter(|id| wanted.contains(id) && Id::of(&body) == *id);
                 let Some(id) = id else {
-                    return msg("That file isn't a Strand backup, or it is damaged.");
+                    return msg("That file isn't a Relecta backup, or it is damaged.");
                 };
                 project.store.add_pdf(id, &body)?;
             }

@@ -13,7 +13,7 @@ export function BackupDialog(props: { snap: Snapshot; choosePlace: boolean; onCl
       <Dialog title="Backed up" onClose={props.onClose}>
         <p>
           Saved as “{done}”
-          {props.choosePlace ? "." : ". You can find it in the Files app, under On My iPad, Strand. Copy it somewhere safe."}
+          {props.choosePlace ? "." : ". You can find it in the Files app, under On My iPad, Relecta. Copy it somewhere safe."}
         </p>
         <div className="actions">
           <button className="primary" id="backup-close" onClick={props.onClose}>

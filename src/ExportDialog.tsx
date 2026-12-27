@@ -30,7 +30,7 @@ export function ExportDialog(props: {
       <Dialog title="Exported" onClose={props.onClose}>
         <p>
           Saved as “{done}”
-          {props.choosePlace ? "." : ". You can find it in the Files app, under On My iPad, Strand."}
+          {props.choosePlace ? "." : ". You can find it in the Files app, under On My iPad, Relecta."}
         </p>
         <div className="actions">
           <button className="primary" id="export-close" onClick={props.onClose}>

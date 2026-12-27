@@ -3,7 +3,7 @@ import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
 import { Dialog, PathField } from "./ui";
 
-/** Where earlier versions of Strand remembered projects. They stay as they are. */
+/** Where earlier versions of Relecta remembered projects. They stay as they are. */
 function earlier(): { path: string; name: string }[] {
   try {
     return JSON.parse(localStorage.getItem("recent-projects") ?? "[]");
@@ -54,7 +54,7 @@ export function Welcome(props: {
 
   return (
     <div className="welcome">
-      <h1>Strand</h1>
+      <h1>Relecta</h1>
       <p>Interpret texts together. Everything stays close to its source, and every change has a history.</p>
       <div className="tabs pages-of" role="tablist">
         {tabs.map((m) => (
@@ -85,10 +85,10 @@ export function Welcome(props: {
       )}
       {mode === "open" && old.length > 0 && (
         <section id="old-projects">
-          <h2>From an earlier version of Strand</h2>
+          <h2>From an earlier version</h2>
           <p>
             This version can't open these projects, because it stores projects differently. Nothing in
-            them has been changed. To keep working on one, use the earlier version of Strand.
+            them has been changed. To keep working on one, use the earlier version, which was called Strand.
           </p>
           <ul className="recent">
             {old.map((p) => (
@@ -109,7 +109,7 @@ export function Welcome(props: {
           ))}
           {home.backups.length === 0 && (
             <li className="hint">
-              No backups yet. In the Files app, put a backup in On My iPad, Strand, and it appears here.
+              No backups yet. In the Files app, put a backup in On My iPad, Relecta, and it appears here.
             </li>
           )}
         </ul>
@@ -144,7 +144,7 @@ export function Welcome(props: {
                 Your name, as colleagues will see it
                 <input value={coder} onChange={(e) => setCoder(e.target.value)} required />
               </label>
-              <small>Strand keeps the project on this device. You choose later whether to share it.</small>
+              <small>Relecta keeps the project on this device. You choose later whether to share it.</small>
             </>
           )}
           <button className="primary" disabled={busy}>

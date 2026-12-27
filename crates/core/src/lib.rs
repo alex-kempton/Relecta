@@ -1,4 +1,4 @@
-//! Strand's project format and collaboration logic, independent of any UI.
+//! Relecta's project format and collaboration logic, independent of any UI.
 //!
 //! A project is a set of changes (`change`), kept in a database on this computer
 //! (`store`) and exchanged through a synced folder (`folder`). `known` judges which

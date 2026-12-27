@@ -24,7 +24,7 @@ pub struct Source {
     pub pages: Vec<usize>,
     pub added_by: Id,
     pub added_at: String,
-    /// For a field note that was written in Strand.
+    /// For a field note that was written in Relecta.
     pub note: Option<Observed>,
 }
 

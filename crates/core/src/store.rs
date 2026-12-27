@@ -70,7 +70,7 @@ impl Store {
 
     pub fn open(root: &Path) -> Result<Store> {
         if !root.join(DATABASE).is_file() {
-            return msg(if is_old_project(root) { OLD_PROJECT } else { "There is no Strand project there." });
+            return msg(if is_old_project(root) { OLD_PROJECT } else { "There is no Relecta project there." });
         }
         let store = connect(root)?;
         check_format(&store.db)?;
@@ -408,14 +408,14 @@ pub(crate) fn check_format(db: &Connection) -> Result<()> {
     match setting(db, "format").ok().flatten().and_then(|f| f.parse::<u32>().ok()) {
         Some(OLDEST..=FORMAT) => Ok(()),
         Some(newer) if newer > FORMAT => {
-            msg("This project was made with a newer version of Strand. Please update.")
+            msg("This project was made with a newer version of Relecta. Please update.")
         }
         Some(_) => msg(OLD_PROJECT),
-        None => msg("That isn't a Strand project."),
+        None => msg("That isn't a Relecta project."),
     }
 }
 
-/// The name of a project that only an earlier version of Strand can open.
+/// The name of a project that only an earlier version of Relecta can open.
 pub fn old_project(root: &Path) -> Option<String> {
     #[derive(serde::Deserialize)]
     struct Named {
@@ -433,8 +433,8 @@ pub fn old_project(root: &Path) -> Option<String> {
     (format < OLDEST).then(|| named(line.as_bytes()))?
 }
 
-pub(crate) const OLD_PROJECT: &str = "This project was made with an earlier version of Strand, \
-which stored it differently. Nothing has been changed. To keep working on it, use that earlier version.";
+pub(crate) const OLD_PROJECT: &str = "This project was made with an earlier version, \
+when the app was called Strand. Nothing has been changed. To keep working on it, use that earlier version.";
 
 /// Version 1: a git repository, or a folder that several people shared one through.
 pub(crate) fn is_old_project(folder: &Path) -> bool {

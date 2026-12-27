@@ -1,4 +1,4 @@
-# Working on Strand
+# Working on Relecta
 
 - **Once in each copy**, switch on the lock that refuses to push commits that weren't
   reviewed: `git config core.hooksPath .githooks`

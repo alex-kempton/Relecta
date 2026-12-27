@@ -35,7 +35,7 @@ test("interpretations come with their passages, and private titles stay out", ()
   const out = words({ interpretations: [ONE!], passages: true, codes: false });
   expect(out).toEqual([
     "Title: Trust & <care>",
-    "Note: Exported from Strand on today",
+    "Note: Exported from Relecta on today",
     "Heading1: Interpretations",
     "Heading2: Being heard",
     "Note: Folder: About trust",

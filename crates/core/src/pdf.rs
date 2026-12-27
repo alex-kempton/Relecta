@@ -35,7 +35,7 @@ struct Face {
 
 impl Face {
     fn new(data: &'static [u8]) -> Result<Face> {
-        let broken = || Error::Message("Strand's own font can't be read.".into());
+        let broken = || Error::Message("Relecta's own font can't be read.".into());
         Ok(Face {
             drawn: Font::new(data.into(), 0).ok_or_else(broken)?,
             font: FontRef::new(data).map_err(|_| broken())?,
@@ -131,7 +131,7 @@ pub(crate) fn make(title: &str, about: &str, text: &str) -> Result<(Vec<String>,
         let some: Vec<String> = missing.iter().take(10).map(|c| c.to_string()).collect();
         let more = if missing.len() > 10 { " and others" } else { "" };
         return msg(format!(
-            "Strand can't put these characters into a PDF yet: {}{more}. Leave them out, or write this note in another \
+            "Relecta can't put these characters into a PDF yet: {}{more}. Leave them out, or write this note in another \
              app, save it as a PDF there, and add that as a source.",
             some.join(" ")
         ));

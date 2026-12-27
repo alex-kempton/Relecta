@@ -1,10 +1,10 @@
-# Strand
+# Relecta
 
-An app for Mac, Linux and iPad for interpreting qualitative texts together. *Strand is a working title.*
+An app for Mac, Linux and iPad for interpreting qualitative texts together. It was called Strand until December 2026.
 
 - **Add PDFs**, and read, code and quote right on their pages. Colleagues get exactly the
   same file.
-- **Write field notes** in Strand. A draft stays on your computer. When you finish it, it
+- **Write field notes** in Relecta. A draft stays on your computer. When you finish it, it
   becomes a PDF that you can code, quote and link like any other source.
 - **Write interpretations**, with their passages or the source beside you. They can say what
   something means to the people you study, or what you think is going on.
@@ -42,7 +42,7 @@ Status: early prototype. Don't rely on it as the only copy of real data.
   colleagues see "private interpretation". The folders themselves are shared, with their names.
 - Everything you do until you press Share, and all of it if you never do.
 
-Strand contacts no server and has no accounts. It only writes to the folder you choose.
+Relecta contacts no server and has no accounts. It only writes to the folder you choose.
 
 **What sharing means**
 
@@ -50,9 +50,9 @@ Strand contacts no server and has no accounts. It only writes to the folder you 
   finished field notes and shared interpretations, with who did what and when. Deleting something later
   hides it, but it stays in the history and in colleagues' copies. An interpretation, field
   note or linked passage that you delete before it was ever shared, is never shared.
-- **PDFs are shared as they are, with every name in them.** Strand can't take names out, so
+- **PDFs are shared as they are, with every name in them.** Relecta can't take names out, so
   do that before you add a PDF, in the document it was made from. Black boxes drawn over
-  words often leave the words underneath. Strand lets you search a PDF for names first, but
+  words often leave the words underneath. Relecta lets you search a PDF for names first, but
   that doesn't cover pictures. Until you first share a source, you can still remove it completely.
 - **Files in the folder aren't encrypted.** Whoever runs your OneDrive or Nextcloud
   can read them, and so can anyone you share the folder with. Use a place your ethics
@@ -62,7 +62,7 @@ Strand contacts no server and has no accounts. It only writes to the folder you 
 
 **What protects your work**
 
-- Projects are kept in Strand's own storage, where other users of a Mac or Linux computer
+- Projects are kept in Relecta's own storage, where other users of a Mac or Linux computer
   can't read them. They aren't encrypted, so turn on your computer's disk encryption.
 - Everything received is checked. Faulty files are ignored and
   mentioned, and a file that goes missing never deletes anything here.
@@ -79,7 +79,7 @@ repository's *Security* tab rather than in a public issue.
 
 ## Run it
 
-Strand runs on Linux, Mac and iPad from the same code. You need
+Relecta runs on Linux, Mac and iPad from the same code. You need
 [Node](https://nodejs.org) 22.13+ and Rust from [rustup](https://rustup.rs).
 
 **Mac or Linux.** On a Mac, first run `xcode-select --install`. On Linux, install
@@ -105,18 +105,17 @@ npm run tauri ios dev                                       # then choose an iPa
 your Apple account under *Signing & Capabilities* in Xcode, and press Run.
 
 Sharing doesn't work on iPad yet: you can do everything else there, on your own.
-Backups and Word documents appear in the Files app under *On My iPad*, *Strand*. Projects are included in
-the iPad's backups, such as iCloud Backup, unless you turn that off for Strand in Settings.
+Backups and Word documents appear in the Files app under *On My iPad*, *Relecta*. Projects are included in
+the iPad's backups, such as iCloud Backup, unless you turn that off for Relecta in Settings.
 
 ## Projects from an earlier version
 
-Memos, annotations, explanations and puzzles have become interpretations and field notes, and
-projects are stored differently. This version can't open earlier projects, and never changes them. To
-keep working on one, use Strand from commit `079d644`, from `6f8ab0c` if its sources were
-texts, or from `9f1cf26` if it was still a git repository.
+Relecta can't open projects or backups from when it was called Strand, and never changes them. To
+keep working on one, use the app from commit `9dd57f2`. Older projects may need `079d644`, `6f8ab0c`
+if their sources were texts, or `9f1cf26` if they were still git repositories.
 
-Projects from just before there were folders open as usual. After that, only this version or a newer
-one can open them.
+If you have a copy of the code from then, delete `src-tauri/gen/apple` and run
+`npm run tauri ios init` again before you build for iPad.
 
 Everyone who shares a project should use the same version.
 
@@ -124,7 +123,7 @@ Everyone who shares a project should use the same version.
 
 ```sh
 npm test                                       # reading PDFs and finding passages on the page
-cargo test -p strand-core                      # two and three people sharing a project
+cargo test -p relecta-core                      # two and three people sharing a project
 npm run tauri build -- --debug --no-bundle     # build, then (Linux only):
 xvfb-run -s "-screen 0 1400x1200x24" npm run e2e
 ```

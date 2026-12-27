@@ -13,9 +13,9 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const APP = resolve("target/debug/strand");
+const APP = resolve("target/debug/relecta");
 const shots = process.argv[2];
-const dir = mkdtempSync(join(tmpdir(), "strand-e2e-"));
+const dir = mkdtempSync(join(tmpdir(), "relecta-e2e-"));
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -292,7 +292,7 @@ try {
   const [ana, ben, cy] = await Promise.all([
     Person.start("Ana", 4551),
     Person.start("Ben", 4552),
-    Person.start("Cy", 4553, { STRAND_LIKE_IPAD: "1" }),
+    Person.start("Cy", 4553, { RELECTA_LIKE_IPAD: "1" }),
   ]);
   people.push(ana, ben, cy);
   for (const p of [ana, ben]) mkdirSync(folderOf(p));
@@ -572,7 +572,7 @@ try {
   await ana.click(".toast button", "Open");
   await ana.find(".quote-line", "one nurse who listened");
   await ana.shot("16-writing");
-  // Other programs get what people see. Cut and pasted in Strand, links stay links.
+  // Other programs get what people see. Cut and pasted in Relecta, links stay links.
   const whole = await textOf(ana);
   await ana.click("#writing .cm-line");
   for (const letter of "axv") await ana.control(letter);
@@ -583,7 +583,7 @@ try {
   await ana.control("v");
   const pasted = await ana.run("return document.querySelector(\"[aria-label='New code']\").value");
   assert.match(pasted, /one nurse who listened.*— Interview 1, p\. 2/);
-  assert(!pasted.includes("strand:") && !pasted.includes(">"));
+  assert(!pasted.includes("relecta:") && !pasted.includes(">"));
   await ana.control("a");
   await ana.press("\uE003");
   await ana.click(".chip.passage", "Interview 1, p. 2");
@@ -808,8 +808,8 @@ try {
   assert.equal(checks[0], checks[1]);
 
   // A stray copy is ignored, and mentioned without interrupting.
-  const share = readdirSync(folderOf(ana), { recursive: true }).find((f) => f.endsWith(".strand"));
-  cpSync(join(folderOf(ana), share), join(folderOf(ana), share.replace(".strand", " (conflicted copy).strand")));
+  const share = readdirSync(folderOf(ana), { recursive: true }).find((f) => f.endsWith(".relecta"));
+  cpSync(join(folderOf(ana), share), join(folderOf(ana), share.replace(".relecta", " (conflicted copy).relecta")));
   await ana.look();
   await ana.find("#share .attention");
   await ana.click("#share");
@@ -869,7 +869,7 @@ try {
   assert(readFileSync(join(dir, "Report 2.docx"), "utf8").includes("too quick"));
 
   // Ana makes a backup, codes something, and is reminded that it isn't shared.
-  const backup = join(dir, "backup.strandbackup");
+  const backup = join(dir, "backup.relectabackup");
   await ana.menu("project", "Back up…");
   await ana.type("#backup-path", backup);
   await ana.click("#back-up");
@@ -925,7 +925,7 @@ try {
   await cy.find(".text .textLayer", "Quiet.");
   await cy.menu("project", "Back up…");
   await cy.click("#back-up");
-  await cy.find("dialog", "On my own 1.strandbackup");
+  await cy.find("dialog", "On my own 1.relectabackup");
   await cy.click("#backup-close");
   await cy.open("#search");
   await cy.type("#search", "cafe");
@@ -959,9 +959,9 @@ try {
   await cy.find("mark", "closed");
 
   // A project from before is shown, but neither opened nor changed.
-  const before = join(dir, "Cy/data/org.strand.coding/projects/before");
+  const before = join(dir, "Cy/data/org.relecta.relecta/projects/before");
   mkdirSync(before);
-  writeFileSync(join(before, "project.json"), '{"strand":1,"name":"Old study"}');
+  writeFileSync(join(before, "project.json"), '{"relecta":1,"name":"Old study"}');
   await cy.menu("project", "Close project");
   await cy.find("#old-projects li", "Old study");
   await cy.shot("24-old");

@@ -84,7 +84,7 @@ export function TitleField(props: {
   );
 }
 
-const BACKUPS = [{ name: "Strand backup", extensions: ["strandbackup"] }];
+const BACKUPS = [{ name: "Relecta backup", extensions: ["relectabackup"] }];
 const DOCUMENTS = [{ name: "Word document", extensions: ["docx"] }];
 /** A name that every system allows for a file. */
 const fileName = (name: string) => name.replace(/[^\p{L}\p{N}\p{M} ._-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -92,8 +92,8 @@ const fileName = (name: string) => name.replace(/[^\p{L}\p{N}\p{M} ._-]/gu, " ")
 async function choosePlace(choose: "folder" | "backup" | { newBackup: string } | { newDocument: string }) {
   if (choose === "folder") return open({ directory: true });
   if (choose === "backup") return open({ filters: BACKUPS });
-  if ("newBackup" in choose) return save({ defaultPath: `${choose.newBackup}.strandbackup`, filters: BACKUPS });
-  return save({ defaultPath: `${fileName(choose.newDocument) || "Strand"}.docx`, filters: DOCUMENTS });
+  if ("newBackup" in choose) return save({ defaultPath: `${choose.newBackup}.relectabackup`, filters: BACKUPS });
+  return save({ defaultPath: `${fileName(choose.newDocument) || "Relecta"}.docx`, filters: DOCUMENTS });
 }
 
 /** A place on this computer, typed or chosen. */

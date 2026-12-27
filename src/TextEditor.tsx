@@ -16,7 +16,7 @@ import { dropBlock, findLinks, forElsewhere, insertBlock, linkLabel, writeLink, 
 type Open = (target: Target) => void;
 
 /** What a passage is dragged as, so that nothing else is taken for one. */
-const PASSAGE = "application/x-strand-passage";
+const PASSAGE = "application/x-relecta-passage";
 export function dragPassage(e: DragEvent, block: string) {
   e.dataTransfer.setData(PASSAGE, block);
   e.dataTransfer.effectAllowed = "copy";
@@ -154,7 +154,7 @@ function suggest(context: CompletionContext, names: Names): CompletionResult | n
   };
 }
 
-/** What was copied last, so that pasting it in Strand brings its links along. */
+/** What was copied last, so that pasting it in Relecta brings its links along. */
 let copied: { plain: string; text: string } | null = null;
 
 /** Other programs get what people see, not how links are stored. */

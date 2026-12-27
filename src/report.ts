@@ -33,7 +33,7 @@ export function inOrder<T extends { folder?: string }>(items: T[], snap: Snapsho
 export function report(snap: Snapshot, wanted: Wanted, date: string): Paragraph[] {
   const out: Paragraph[] = [
     { style: "Title", text: snap.name },
-    { style: "Note", text: `Exported from Strand on ${date}` },
+    { style: "Note", text: `Exported from Relecta on ${date}` },
   ];
   // Texts can link to a private interpretation. Its title stays out, unless it is exported itself.
   const names = {

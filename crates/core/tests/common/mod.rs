@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use strand_core::*;
+use relecta_core::*;
 use tempfile::TempDir;
 
 pub const RED: &str = "#aa3333";
@@ -121,7 +121,7 @@ impl Person {
     /// The newest share file in this copy of the folder made by its owner.
     pub fn latest_share(&self) -> String {
         let me = self.snap().me.unwrap().short();
-        let own = |f: &String| f.contains(&me) && f.ends_with(".strand");
+        let own = |f: &String| f.contains(&me) && f.ends_with(".relecta");
         let mut files: Vec<(std::time::SystemTime, String)> = self
             .files()
             .into_iter()
@@ -157,7 +157,7 @@ pub fn put(folder: &Path, name: &str, bytes: &[u8]) {
 }
 
 /// What OneDrive does: every file ends up in both copies. Two different files
-/// with one name would mean that Strand broke its promise.
+/// with one name would mean that Relecta broke its promise.
 pub fn copy(from: &Path, to: &Path) {
     let there = list(to);
     for (name, bytes) in list(from) {
