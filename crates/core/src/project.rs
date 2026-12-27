@@ -866,14 +866,18 @@ impl Project {
             return self.reload();
         }
         let first = InterpretationEdit { order: now.order, title: now.title, text: now.text, status: now.status };
-        let edit = self.make(first_version(id, first), Some(me), false)?;
+        let mut made = vec![self.make(first_version(id, first), Some(me), false)?];
+        if let Some(folder) = now.folder {
+            let what = What::PutInFolder { item: id, folder: Some(folder), replaces: Vec::new() };
+            made.push(self.make(what, Some(me), false)?);
+        }
         let removed: HashSet<Id> = self.known.usable().flat_map(|(_, c)| c.removes()).copied().collect();
         self.store.at_once(|| {
             for old in about {
                 let change = self.known.get(old).expect("listed from there");
                 let elsewhere = |m: &Id| *m != id && self.known.is_private(*m);
-                if change.edits().is_some() {
-                    // Earlier versions stay behind, for this computer's history only.
+                if change.edits().is_some() || change.latest_of().is_some() {
+                    // Earlier versions and folders stay behind, for this computer's history only.
                     self.store.set_aside(old)?;
                 } else if removed.contains(&old) || !change.removes().is_empty() {
                     self.store.remove(old)?;
@@ -881,7 +885,7 @@ impl Project {
                     self.move_to(old, false)?;
                 }
             }
-            self.store.add(edit.id, &edit.line, false)
+            made.iter().try_for_each(|m| self.store.add(m.id, &m.line, false))
         })?;
         self.reload()
     }

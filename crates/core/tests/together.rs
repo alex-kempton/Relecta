@@ -691,10 +691,21 @@ fn where_something_private_is_stays_here() {
     t.ana.project.put_in_folder(idea, Some(folder)).unwrap();
     t.settle();
     assert!(list(&t.ben.folder).values().all(|b| !String::from_utf8_lossy(b).contains("put-in-folder")));
+    // Only where it is now is shared with it, not where it was before.
+    let before = folder;
+    let folder = t.ana.project.add_folder("Now", Holds::Interpretations).unwrap();
+    t.ana.project.put_in_folder(idea, None).unwrap();
+    t.ana.project.put_in_folder(idea, Some(folder)).unwrap();
     t.ana.project.set_private(idea, false).unwrap();
     assert_eq!(t.ana.idea(idea).folder, Some(folder));
     t.settle();
     assert_eq!(t.ben.idea(idea).folder, Some(folder));
+    let shared: String = list(&t.ben.folder).values().map(|b| String::from_utf8_lossy(b).into_owned()).collect();
+    let puts: Vec<&str> = shared.lines().filter(|l| l.contains("put-in-folder")).collect();
+    assert!(puts.len() == 1 && !puts[0].contains(&before.to_string()), "{puts:?}");
+    t.ben.project.put_in_folder(idea, None).unwrap();
+    t.settle();
+    assert_eq!(t.ana.idea(idea).folder, None);
 }
 
 #[test]

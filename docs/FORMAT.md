@@ -138,7 +138,8 @@ same thing, or rename the same folder, without seeing each other's change, every
 the lowest ID until someone changes it again. If a folder is deleted, what was in it is shown outside any folder.
 Being put in a folder doesn't keep something that was deleted.
 
-Where a private interpretation is stays private with it. The folder itself is shared, with its name.
+Where a private interpretation is stays private with it. When it is shared after all, only the folder it is in
+by then goes with it. The folder itself is shared, with its name.
 
 ## Working out the project
 
