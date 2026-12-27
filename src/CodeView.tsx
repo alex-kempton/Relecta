@@ -4,7 +4,7 @@ import { api, type Code, type CodeEdit, type Coding, type HistoryEntry, type Sna
 import { flatten } from "./CodeTree";
 import { DecisionCard, KeptCard } from "./Decisions";
 import { FolderChoice } from "./Folders";
-import { mentionedIn } from "./links";
+import { mentionedIn, placeName } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { forgetAbout, recall, remember } from "./typed";
 
@@ -51,6 +51,11 @@ export function CodeView(props: {
   const nameOf = (list: { id: string }[], id: string) => {
     const found = list.find((x) => x.id === id) as { name?: string; title?: string } | undefined;
     return found?.name ?? found?.title ?? "Unknown";
+  };
+
+  const placeOf = (c: Coding) => {
+    const source = snap.sources.find((s) => s.id === c.source);
+    return source ? placeName(source, c.start) : "Unknown";
   };
 
   return (
@@ -170,7 +175,7 @@ export function CodeView(props: {
             <button onClick={() => props.onOpen(c.source, c.start)}>
               <q>{c.quote}</q>
               <small>
-                {nameOf(snap.sources, c.source)}, coded by {nameOf(snap.coders, c.coder)}
+                {placeOf(c)}, coded by {nameOf(snap.coders, c.coder)}
                 {c.code !== code.id && ` as ${nameOf(snap.codes, c.code)}`}
               </small>
             </button>

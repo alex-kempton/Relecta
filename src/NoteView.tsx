@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import type { Run } from "./App";
 import { api, type Draft, type NoteText, type Snapshot } from "./api";
 import { FromFile } from "./FromFile";
-import { Dialog } from "./ui";
+import { Dialog, TitleField } from "./ui";
 
 /** A field note being written. It saves itself, on this computer only. */
 export function NoteView(props: {
@@ -61,26 +61,21 @@ export function NoteView(props: {
 
   return (
     <div className="writing note-view">
-      <div className="row">
-        <h2>Field note</h2>
+      <div className="heading">
+        <TitleField
+          id="note-title"
+          value={note.title}
+          onChange={(title) => edit({ title })}
+          onBlur={() => void save()}
+        />
         <span className="hint" role="status">
           {saved ? "Saved" : "Saving…"}
         </span>
       </div>
       <p className="hint">
-        A draft, on this computer only. Once you finish it, it becomes a PDF that you can code, quote and link
+        A field note in draft, on this computer only. Once you finish it, it becomes a PDF that you can code, quote and link
         like any other source.
       </p>
-      <label className="field">
-        Title
-        <input
-          id="note-title"
-          className="code-name"
-          value={note.title}
-          onChange={(e) => edit({ title: e.target.value })}
-          onBlur={() => void save()}
-        />
-      </label>
       <div className="row when-where">
         <label className="field">
           Date

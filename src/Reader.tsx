@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { alignPage, isFound, passageOf, runsOn, type Aligned } from "./align";
 import type { Run } from "./App";
 import { api, problem, type Bearing, type Coding, type Evidence, type Interpretation, type Snapshot, type Source } from "./api";
 import { flatten, nextColour } from "./CodeTree";
 import { shownVersion } from "./Decisions";
-import { BEARING_COLOURS, titled } from "./interpret";
+import { BEARING_SIGNS, titled } from "./interpret";
 import { addBlock, mentionedIn, quoteBlock, quotedPassages, type Quoted } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
-import { dress, PdfPages, selectedOn, usePdf, type Layer } from "./PdfPages";
+import { dress, PdfPages, selectedOn, signs, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
 import { forgetAbout } from "./typed";
 import { Dialog } from "./ui";
@@ -72,6 +73,8 @@ export function Reader(props: {
   /** Until where, for a passage that may not be marked. */
   to?: number;
   visit?: number;
+  /** The title of the interpretation that is open beside it. */
+  writing?: string;
   snap: Snapshot;
   codings: Coding[];
   evidence: Evidence[];
@@ -93,6 +96,8 @@ export function Reader(props: {
   // The passage being read closely, which may not be marked yet.
   const [focus, setFocus] = useState<{ start: number; end: number } | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Where one is below the other, the details are behind what is being written. */
+  const [behind, setBehind] = useState(false);
   const [asking, setAsking] = useState<"remove" | "reopen" | null>(null);
   const [quotedIn, setQuotedIn] = useState<Interpretation | null>(null);
   // Selected by touch, waiting for the "Code this" button.
@@ -175,6 +180,11 @@ export function Reader(props: {
   }, []);
   useEffect(press, [press, shown]);
 
+  /** Where each mark begins, as counted in `text`. */
+  const begin = useMemo(
+    () => new Map(spans.flatMap(({ item, start }) => (typeof item === "string" ? [] : [[item.id, start] as const]))),
+    [spans],
+  );
   const paint = useCallback(
     (layer: Layer) => {
       if (text === null) return;
@@ -194,8 +204,6 @@ export function Reader(props: {
         return {
           here,
           lines: [...new Set(coded.map((c) => colours.get(c.code) ?? "#888888"))],
-          // Along the top, because codes are along the bottom.
-          tops: [...new Set(here.flatMap((m) => (m.kind === "evidence" ? [BEARING_COLOURS[m.bearing]] : [])))],
           names: [
             items.includes("pending") && "pending",
             has("quoted") && "quoted",
@@ -212,14 +220,19 @@ export function Reader(props: {
           return [at, ...lines, ...names, ...here.map((m) => m.id)].join(" ");
         },
         ({ at, items }, first) => {
-          const { here, lines, tops, names } = describe(items);
+          const { here, lines, names } = describe(items);
           const mark = document.createElement("mark");
           mark.className = names.join(" ");
           if (lines.length) mark.style.background = `color-mix(in srgb, ${lines[0]} 24%, transparent)`;
           mark.style.boxShadow = [
             ...lines.map((c, i) => `inset 0 -${(i + 1) * 2}px ${c}`),
-            ...tops.map((c, i) => `inset 0 ${(i + 1) * 2}px ${c}`),
+            // Along the top, because codes are along the bottom.
+            ...(names.includes("bears") ? ["inset 0 2px #37443f"] : []),
           ].join(", ");
+          const signs = here.flatMap((m) =>
+            first && m.kind === "evidence" && begin.get(m.id) === at ? [BEARING_SIGNS[m.bearing]] : [],
+          );
+          if (signs.length) mark.dataset.signs = [...new Set(signs)].join("");
           if (first && focused?.start === at && focus) mark.dataset.focus = String(focus.start);
           if (here.length) {
             const begins = first && here.find((m) => toCodePoints(text, at) === m.start);
@@ -232,10 +245,11 @@ export function Reader(props: {
           return mark;
         },
       );
+      signs(layer);
       press();
       reach();
     },
-    [text, spans, starts, colours, focus, focused, press, reach],
+    [text, spans, begin, starts, colours, focus, focused, press, reach],
   );
 
   const ready = text !== null;
@@ -251,6 +265,7 @@ export function Reader(props: {
     setShown(here.map((m) => m.id));
     setFocus(props.to === undefined ? shortest(here) : { start: props.at, end: props.to });
     setAdding(false);
+    setBehind(true);
     // The pages may still have to be laid out.
     const timers = [0, 100, 300, 1000].map((ms) => setTimeout(reach, ms));
     return () => timers.forEach(clearTimeout);
@@ -329,6 +344,7 @@ export function Reader(props: {
     setShown(marks.filter((m) => m.start === passage.start && m.end === passage.end).map((m) => m.id));
     setFocus(passage);
     setPicked(null);
+    setBehind(false);
     openDetails();
   };
 
@@ -339,7 +355,11 @@ export function Reader(props: {
     const block = quoteBlock(
       text.slice(start, end), source, toCodePoints(text, start), toCodePoints(text, end),
     );
-    setPicked(null);
+    // It has to be there before the cursor can go to it.
+    flushSync(() => {
+      setPicked(null);
+      setBehind(true);
+    });
     await props.quoteBeside(block, pointer.current === "mouse");
   };
 
@@ -373,6 +393,7 @@ export function Reader(props: {
     setShown(ids);
     setAdding(false);
     setFocus(shortest(marks.filter((m) => ids.includes(m.id))));
+    setBehind(false);
     openDetails();
   };
 
@@ -433,7 +454,21 @@ export function Reader(props: {
           {pdf && <PdfPages pdf={pdf} paint={paint} />}
         </div>
       </article>
-      <aside id="passage-details" aria-label="About this passage" className={passage ? "has-details" : undefined}>
+      {passage && props.writing !== undefined && (
+        <div className="tabs pages-of halves" role="group" aria-label="Below the source">
+          <button aria-pressed={!behind} onClick={() => setBehind(false)}>
+            This passage
+          </button>
+          <button aria-pressed={behind} title={props.writing} onClick={() => setBehind(true)}>
+            {props.writing}
+          </button>
+        </div>
+      )}
+      <aside
+        id="passage-details"
+        aria-label="About this passage"
+        className={passage ? (behind ? "has-details behind" : "has-details") : undefined}
+      >
         {!passage ? (
           <p className="hint">
             Select words to interpret, code or quote them. Click a marked passage to return to it.

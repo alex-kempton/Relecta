@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Bearing, type Evidence, type Snapshot } from "./api";
-import { BEARING_COLOURS, BEARINGS, titled } from "./interpret";
+import { BEARING_SIGNS, BEARINGS, titled } from "./interpret";
 import { RemoveEvidence } from "./InterpretationView";
 import { recall, remember } from "./typed";
 import { when } from "./ui";
@@ -47,8 +47,10 @@ export function PassagePanel(
         {evidence.map((e) => {
           const about = snap.interpretations.find((i) => i.id === e.interpretation);
           return (
-            <li key={e.id} style={{ borderColor: BEARING_COLOURS[e.bearing] }}>
-              <small>{BEARINGS[e.bearing]}:</small>
+            <li key={e.id}>
+              <small>
+                <span className="sign" aria-hidden="true">{BEARING_SIGNS[e.bearing]}</span> {BEARINGS[e.bearing]}:
+              </small>
               <button className="link" onClick={() => props.onOpen(e.interpretation)}>
                 {about?.title ?? "Unknown interpretation"}
               </button>

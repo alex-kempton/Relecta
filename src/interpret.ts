@@ -8,10 +8,11 @@ export const BEARINGS: Record<Bearing, string> = {
   challenges: "Challenges",
   unsure: "Unsure",
 };
-export const BEARING_COLOURS: Record<Bearing, string> = {
-  supports: "#2f7f79",
-  challenges: "#b3402a",
-  unsure: "#7d8784",
+/** Signs rather than colours, because colours are for codes. */
+export const BEARING_SIGNS: Record<Bearing, string> = {
+  supports: "+",
+  challenges: "−",
+  unsure: "?",
 };
 
 /** Just what can be edited. */

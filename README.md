@@ -66,11 +66,11 @@ Strand contacts no server and has no accounts. It only writes to the folder you 
   can't read them. They aren't encrypted, so turn on your computer's disk encryption.
 - Everything received is checked. Faulty files are ignored and
   mentioned, and a file that goes missing never deletes anything here.
-- Unshared work and private or unfinished texts exist **only on this computer**. Use *Back up…* to
+- Unshared work and private or unfinished texts exist **only on this computer**. Use *Project*, *Back up…* to
   save everything in one file. That file holds your private texts too, and can be read by
   anyone who has it.
 
-- *Export…* makes a Word document of the interpretations you choose, and of your codes, with quotes
+- *Export to Word…* makes a Word document of the interpretations you choose, and of your codes, with quotes
   and where they come from. Private ones are only in it if you tick them. Word documents aren't
   protected, so keep them where your data agreements allow.
 

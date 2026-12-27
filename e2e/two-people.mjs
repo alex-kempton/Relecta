@@ -192,6 +192,10 @@ class Person {
     if (await this.run("return document.querySelector('#project-list').hidden")) await this.click(".toggle");
     await this.click(css, text);
   }
+  async menu(which, item) {
+    await this.click(`#${which}-menu`);
+    await this.click(".menu-items button", item);
+  }
   async code(words, name) {
     await this.select(words);
     await this.type("#pick-code", name + "\uE007");
@@ -406,6 +410,7 @@ try {
   await ben.click("#waiting");
   await ben.find("dialog legend", "Trust: definition");
   await ben.click("dialog .option", "Relying on a person");
+  assert(await ben.run("return document.querySelector('#share').getBoundingClientRect().right <= innerWidth"));
   await ben.shot("6-decide");
   await ben.click("dialog .decide:not(:disabled)");
   await ben.find("dialog", "Nothing is waiting any more");
@@ -483,7 +488,7 @@ try {
     await p.find("#writing", "Ana adds this.");
     await p.find("#writing", "Ben adds that. And more.");
   }
-  await ana.click("button", "Show history");
+  await ana.menu("interpretation", "Show history");
   await ana.find(".history", "combined Ana's and their own text");
   await ana.shot("12-combined");
 
@@ -511,7 +516,7 @@ try {
   await carry(ana, ben);
   await ben.open(".interpretations button", "Passing thought");
   await ben.find("#writing");
-  await ana.click("button", "Delete…");
+  await ana.menu("interpretation", "Delete…");
   await ana.click("dialog button.danger");
   await ana.find("main", "Choose a source to read");
   await ana.share();
@@ -519,7 +524,7 @@ try {
   await carry(ana, ben);
   await ben.find(".interpretation", "Ana deleted this");
   assert.equal((await textOf(ben)).trim(), "Worth keeping.");
-  await ben.click("button", "Delete…");
+  await ben.menu("interpretation", "Delete…");
   await ben.click("dialog button.danger");
   await ben.find("main", "Choose a source to read");
   await ben.share();
@@ -643,8 +648,16 @@ try {
   await ben.click(".chip.passage");
   await ben.find("main.split mark.quoted", "one nurse who listened");
 
-  // He challenges hers, and it joins what she has.
+  // His text stays in view. What is known about the passage takes its place when asked for.
+  await ben.shot("33-behind-narrow");
+  await ben.click(".halves button", "This passage");
+  await ben.find("aside q", "one nurse who listened");
+  await ben.click(".halves button", "What is trust?");
+  await ben.find("main.split:has(aside.behind)");
+  await ben.click(".halves button", "This passage");
   await ben.click(".close-details");
+
+  // He challenges hers, and it joins what she has.
   await ben.click("mark.bears", "should not depend on luck");
   await ben.click("#interpret-this");
   await ben.choose("#interpret-as", "Care should be a rule.");
@@ -655,6 +668,7 @@ try {
   await ben.find(".interpreted li:nth-child(3)", "Ben");
   await sleep(200);
   assert(await ben.visible(".text .focus"), "Ben can see the passage he is reading");
+  assert.deepEqual(await ben.run("return [...document.querySelectorAll('.signs .sign')].map((s) => s.dataset.sign)"), ["+", "−"]);
   await ben.shot("20-beside-narrow");
   await ben.share();
   await carry(ben, ana);
@@ -829,7 +843,7 @@ try {
 
   // She exports to Word. What is private stays out, until she wants it in.
   const document = join(dir, "Report.docx");
-  await ana.click("#export-all");
+  await ana.menu("project", "Export to Word…");
   await ana.click("#export-codes");
   await ana.shot("31-export");
   await ana.type("#export-path", document);
@@ -841,7 +855,7 @@ try {
   assert(!exported.includes("Doubts about Ben") && !exported.includes("too quick"));
   if (shots) writeFileSync(join(shots, "Report.docx"), readFileSync(document));
   await ana.open(".interpretations button", "Doubts about Ben");
-  await ana.click("#export-this");
+  await ana.menu("interpretation", "Export to Word…");
   await ana.find("dialog .warning", "a private interpretation");
   // A name that was typed never replaces a file.
   await ana.type("#export-path", join(dir, "Report"));
@@ -856,7 +870,7 @@ try {
 
   // Ana makes a backup, codes something, and is reminded that it isn't shared.
   const backup = join(dir, "backup.strandbackup");
-  await ana.click("button", "Back up…");
+  await ana.menu("project", "Back up…");
   await ana.type("#backup-path", backup);
   await ana.click("#back-up");
   await ana.find("dialog h2", "Backed up");
@@ -865,7 +879,7 @@ try {
   await ana.type("#definition", "Not being harmed");
   await ana.click("#save-code");
   await ana.find("#save-code:disabled");
-  await ana.click("button", "Close project");
+  await ana.menu("project", "Close project");
   await ana.find("dialog h2", "Close without sharing?");
   await ana.shot("23-closing");
   await ana.click("#close-anyway");
@@ -879,10 +893,10 @@ try {
   await ana.find("#writing", "Are they too quick?");
   await ana.open(".codes button", "Safety");
   assert.equal(await ana.run("return document.querySelector('#definition').value"), "");
-  await ana.click("button", "Close project");
+  await ana.menu("project", "Close project");
 
   // Ben can remove his copy, because everything in it is shared.
-  await ben.click("button", "Close project");
+  await ben.menu("project", "Close project");
   await ben.find(".recent button", "Patient experience");
   await ben.shot("9-projects");
   await ben.click(".recent button", "Remove");
@@ -909,7 +923,7 @@ try {
   await cy.click("#finish-note:not(:disabled)");
   await cy.click("#finish-now");
   await cy.find(".text .textLayer", "Quiet.");
-  await cy.click("button", "Back up…");
+  await cy.menu("project", "Back up…");
   await cy.click("#back-up");
   await cy.find("dialog", "On my own 1.strandbackup");
   await cy.click("#backup-close");
@@ -921,7 +935,7 @@ try {
   await cy.find("mark.focus", "Café");
   await cy.open("#search");
   await cy.type("#search", "\uE00C");
-  await cy.click("#export-all");
+  await cy.menu("project", "Export to Word…");
   await cy.click("#export-codes");
   assert(!(await cy.run("return Boolean(document.querySelector('#export-path'))")));
   await cy.click("#export-now");
@@ -931,14 +945,14 @@ try {
   await cy.open("[aria-label='Add an interpretation']");
   await cy.type("#new-interpretation", "A thought in between");
   await cy.click(".keep-private");
-  await cy.click("button", "Close project");
+  await cy.menu("project", "Close project");
   await cy.click(".recent button", "On my own");
   await cy.open("[aria-label='Add an interpretation']");
   assert.deepEqual(
     await cy.run("return [document.querySelector('#new-interpretation').value, document.querySelector('.keep-private').checked]"),
     ["A thought in between", true],
   );
-  await cy.click("button", "Close project");
+  await cy.menu("project", "Close project");
   await cy.click("[role=tab]", "Restore a backup");
   await cy.click(".recent button", "On my own 1");
   await cy.open(".sources button", "Field notes");
@@ -948,7 +962,7 @@ try {
   const before = join(dir, "Cy/data/org.strand.coding/projects/before");
   mkdirSync(before);
   writeFileSync(join(before, "project.json"), '{"strand":1,"name":"Old study"}');
-  await cy.click("button", "Close project");
+  await cy.menu("project", "Close project");
   await cy.find("#old-projects li", "Old study");
   await cy.shot("24-old");
   assert.deepEqual(readdirSync(before), ["project.json"]);

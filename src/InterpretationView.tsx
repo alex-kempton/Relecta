@@ -11,14 +11,14 @@ import {
 import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } from "./Decisions";
 import { FolderChoice } from "./Folders";
 import { FromFile } from "./FromFile";
-import { BEARINGS, HINT, titled } from "./interpret";
+import { BEARING_SIGNS, BEARINGS, HINT, titled } from "./interpret";
 import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PrivateChoice } from "./PassagePanel";
 import { dragPassage, TextEditor, type Insert } from "./TextEditor";
 import { ReadText } from "./ReadText";
 import { recall, remember } from "./typed";
-import { Dialog, when } from "./ui";
+import { Dialog, Menu, TitleField, when } from "./ui";
 
 /** Files end with a newline, which would look like an empty line here. */
 const shown = (text: string) => text.replace(/\n$/, "");
@@ -147,6 +147,12 @@ export function InterpretationView(props: {
   const decision = decisionOn(snap, id, "text");
   const short = snap.decisions.filter((d) => d.item === id && d.field !== "text");
   const current = shownVersion(stored, snap, textHeads(base.current)).heads.text?.[0];
+  // It is asked for at the top, but is below the text.
+  const below = useRef<HTMLElement>(null);
+  const looking = history !== null;
+  useEffect(() => {
+    if (looking) below.current?.scrollIntoView({ block: "nearest" });
+  }, [looking]);
   const others = snap.evidence.some((e) => e.interpretation === id && e.coder !== snap.me);
   /** Settle the texts, after saving what was being typed in one of them. */
   const settle = (value: (now: NonNullable<typeof decision>) => string | null) =>
@@ -172,23 +178,36 @@ export function InterpretationView(props: {
       {short.map((d) => (
         <DecisionCard key={d.field} decision={d} snap={snap} onSnap={onSnap} />
       ))}
-      <div className="row">
-        <span className="spacer" />
-        <span className="hint" role="status">
-          {saved ? "Saved" : "Saving…"}
-        </span>
-      </div>
-      <label className="field">
-        Title
-        <input
-          className="code-name"
+      <div className="heading">
+        <TitleField
           id="title"
           disabled={short.some((d) => d.field === "title")}
           value={title}
-          onChange={(e) => edit({ title: e.target.value })}
+          onChange={(title) => edit({ title })}
           onBlur={() => void save()}
         />
-      </label>
+        <span className="hint" role="status">
+          {saved ? "Saved" : "Saving…"}
+        </span>
+        <Menu id="interpretation-menu" label="…" name="More for this interpretation">
+          <button
+            onClick={() =>
+              history
+                ? setHistory(null)
+                : run(async () => {
+                    await save();
+                    setHistory(await api.history(id));
+                  })
+            }
+          >
+            {history ? "Hide history" : "Show history"}
+          </button>
+          <button id="export-this" onClick={() => void save().then((ok) => ok && props.onExport())}>
+            Export to Word…
+          </button>
+          {!others && <button onClick={() => setDeleting(true)}>Delete…</button>}
+        </Menu>
+      </div>
       <div className="privacy">
         {canChoose && (
           <label className="check">
@@ -213,8 +232,8 @@ export function InterpretationView(props: {
               ? "Once you share, everyone in the project can read and edit it, and read its earlier versions. After that it can't be made private."
               : "Everyone in the project can read and edit it."}
         </span>
+        <FolderChoice item={stored} holds="interpretations" snap={snap} run={run} onSnap={onSnap} />
       </div>
-      <FolderChoice item={stored} holds="interpretations" snap={snap} run={run} onSnap={onSnap} />
       {decision && (
         <section className="conflict" id="versions">
           <p>
@@ -262,6 +281,11 @@ export function InterpretationView(props: {
             onOpen={props.onOpen}
             spot={props.spot}
           />
+          {text === "" && (
+            <div className="row">
+              <FromFile run={run} onText={(text) => (edit({ text }), void save())} />
+            </div>
+          )}
           <MentionedIn
             by={mentionedIn(snap.interpretations, "interpretation", id)}
             onOpen={(id) => props.onOpen({ kind: "interpretation", id })}
@@ -272,26 +296,16 @@ export function InterpretationView(props: {
           <EvidenceFor {...props} />
         </section>
       </div>
-      <div className="row">
-        {text === "" && <FromFile run={run} onText={(text) => (edit({ text }), void save())} />}
-        <button
-          onClick={() =>
-            history
-              ? setHistory(null)
-              : run(async () => {
-                  await save();
-                  setHistory(await api.history(id));
-                })
-          }
-        >
-          {history ? "Hide history" : "Show history"}
-        </button>
-        <button id="export-this" onClick={() => void save().then((ok) => ok && props.onExport())}>
-          Export to Word…
-        </button>
-        {!others && <button onClick={() => setDeleting(true)}>Delete…</button>}
-      </div>
-      {history && <HistoryList entries={history} onRead={setReading} />}
+      {history && (
+        <section className="earlier" ref={below}>
+          <div className="row">
+            <h2>History</h2>
+            <span className="spacer" />
+            <button onClick={() => setHistory(null)}>Hide</button>
+          </div>
+          <HistoryList entries={history} onRead={setReading} />
+        </section>
+      )}
       {reading && (
         <Dialog title={`The text on ${when(reading.at)}`} onClose={() => setReading(null)}>
           <p className="hint">As {reading.author} left it.</p>
@@ -394,7 +408,9 @@ function EvidenceFor(props: Linked) {
         if (here.length === 0) return null;
         return (
           <div key={bearing} className={bearing}>
-            <h3>{BEARINGS[bearing]}</h3>
+            <h3>
+              <span className="sign" aria-hidden="true">{BEARING_SIGNS[bearing]}</span> {BEARINGS[bearing]}
+            </h3>
             <ul className="passages">{here.map(item)}</ul>
           </div>
         );

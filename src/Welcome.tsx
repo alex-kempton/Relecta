@@ -56,7 +56,7 @@ export function Welcome(props: {
     <div className="welcome">
       <h1>Strand</h1>
       <p>Interpret texts together. Everything stays close to its source, and every change has a history.</p>
-      <div className="tabs" role="tablist">
+      <div className="tabs pages-of" role="tablist">
         {tabs.map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>
             {TABS[m]}

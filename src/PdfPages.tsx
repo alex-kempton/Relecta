@@ -13,6 +13,43 @@ export interface Layer {
   parts: { element: HTMLElement; start: number; text: string; marks: string }[];
 }
 
+/** Fonts with letters as wide as in most PDFs. What a computer uses by itself can be much wider. */
+const LIKELY: Record<string, string> = {
+  serif: '"Times New Roman", "Liberation Serif", Times, serif',
+  "sans-serif": 'Arial, "Liberation Sans", Helvetica, sans-serif',
+};
+
+/**
+ * Lay the invisible words more closely over those in the picture. PDF.js estimates how much
+ * to stretch each line, but marks and selections could be a letter off. The PDF knows how
+ * long each line is.
+ */
+async function fit(page: PDFPageProxy, box: HTMLElement, elements: HTMLElement[]) {
+  const { items } = await page.getTextContent({ includeMarkedContent: true });
+  const lines = items.flatMap((item) => ("str" in item ? [item] : []));
+  if (lines.length !== elements.length || !box.isConnected) return;
+  const straight = elements.flatMap((element, i) => {
+    const likely = LIKELY[element.style.fontFamily];
+    const { str, width } = lines[i]!;
+    const turned = parseFloat(element.style.getPropertyValue("--rotate") || "0") !== 0;
+    return likely && !turned && width > 0 && str.trim() ? [{ element, likely, width }] : [];
+  });
+  // First all changes and then all measuring, or the page would be laid out again for each.
+  for (const { element, likely } of straight) {
+    element.style.fontFamily = likely;
+    element.style.setProperty("--scale-x", "1");
+  }
+  const { rotation, width: across } = page.getViewport({ scale: 1 });
+  const scale = box.getBoundingClientRect().width / across;
+  const long = straight.map(({ element }) => {
+    const { width, height } = element.getBoundingClientRect();
+    return rotation % 180 ? height : width;
+  });
+  straight.forEach(({ element, width }, i) => {
+    if (long[i]) element.style.setProperty("--scale-x", String((width * scale) / long[i]));
+  });
+}
+
 /** Room for a few pages above and below the ones in view. */
 const NEAR = "1200px 0px";
 /** Safari on iPad can't draw larger pictures. */
@@ -195,6 +232,8 @@ function Page(props: { page: PDFPageProxy; room: number; paint: (layer: Layer) =
         // The same as when the text was read.
         textContentParams: { includeMarkedContent: true },
       })
+      // Without it, marks are less exact, but all there.
+      .then(() => (current ? fit(page, box.current!, elements).catch(() => undefined) : undefined))
       .then(
         () => {
           if (!current) return;
@@ -273,6 +312,45 @@ export function dress<T>(
     if (at < end) children.push(text(at, end));
     part.element.replaceChildren(...children);
   }
+}
+
+/** Put the signs of marks in the margin, like a reader's notes, so that they cover no words. */
+export function signs(layer: Layer) {
+  const old = layer.box.querySelector(".signs");
+  const marks = [...layer.box.querySelectorAll<HTMLElement>("mark[data-signs]")];
+  if (marks.length === 0) return old?.remove();
+  const page = layer.box.getBoundingClientRect();
+  const lines = layer.parts.map((p) => p.element.getBoundingClientRect()).filter((r) => r.width > 0);
+  const rows: { middle: number; left: number; signs: Set<string> }[] = [];
+  for (const mark of marks) {
+    const { top, bottom } = mark.getClientRects()[0] ?? mark.getBoundingClientRect();
+    const middle = (top + bottom) / 2;
+    let row = rows.find((r) => Math.abs(r.middle - middle) < (bottom - top) / 2);
+    if (!row) {
+      // Beside everything on that line.
+      const left = Math.min(...lines.filter((r) => r.top < middle && r.bottom > middle).map((r) => r.left));
+      rows.push((row = { middle, left: Number.isFinite(left) ? left : page.left, signs: new Set() }));
+    }
+    for (const sign of mark.dataset.signs!) row.signs.add(sign);
+  }
+  const box = document.createElement("div");
+  box.className = "signs";
+  box.ariaHidden = "true";
+  for (const row of rows) {
+    const note = document.createElement("div");
+    // In parts of the page, so that they stay in place when it gets another size.
+    note.style.top = `${((row.middle - page.top) / page.height) * 100}%`;
+    note.style.right = `${Math.min(97, (1 - (row.left - page.left) / page.width) * 100)}%`;
+    for (const sign of row.signs) {
+      const one = document.createElement("span");
+      one.className = "sign";
+      one.dataset.sign = sign;
+      note.append(one);
+    }
+    box.append(note);
+  }
+  if (old) old.replaceWith(box);
+  else layer.box.append(box);
 }
 
 /** The part of a page's words that is selected, if any. */

@@ -1,5 +1,5 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -18,6 +18,69 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
       <h2>{props.title}</h2>
       {props.children}
     </dialog>
+  );
+}
+
+/** A button that shows a few more, for what isn't needed all the time. */
+export function Menu(props: { id: string; label: ReactNode; name?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      box.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="menu" ref={box}>
+      <button id={props.id} aria-label={props.name} title={props.name} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {props.label}
+      </button>
+      {open && (
+        <div className="menu-items" onClick={(e) => (e.target as Element).closest("button") && setOpen(false)}>
+          {props.children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A title above a text, as long as it needs to be. */
+export function TitleField(props: {
+  id: string;
+  value: string;
+  disabled?: boolean;
+  onChange: (title: string) => void;
+  onBlur: () => void;
+}) {
+  return (
+    // What it holds is repeated in the styles, which makes it as tall as that.
+    <div className="title-field" data-text={props.value}>
+      <textarea
+        id={props.id}
+        aria-label="Title"
+        placeholder="Title"
+        rows={1}
+        disabled={props.disabled}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
+        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.preventDefault()}
+        onBlur={props.onBlur}
+      />
+    </div>
   );
 }
 

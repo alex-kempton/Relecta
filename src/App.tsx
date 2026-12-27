@@ -18,7 +18,7 @@ import { ShareDialog } from "./ShareDialog";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import type { Insert } from "./TextEditor";
 import { flushTyped, loadTyped } from "./typed";
-import { changes, Dialog, today, when } from "./ui";
+import { changes, Dialog, Menu, today, when } from "./ui";
 import { Join, Welcome } from "./Welcome";
 
 export type View =
@@ -283,35 +283,37 @@ export function App() {
             To decide<span className="count">{waiting(snap)}</span>
           </button>
         )}
-        <button
-          onClick={() =>
-            run(async () => {
+        <Menu id="project-menu" label="Project ▾">
+          <button
+            onClick={() =>
+              run(async () => {
+                await flush.current?.();
+                setHistory(await api.history(null));
+              })
+            }
+          >
+            History
+          </button>
+          <button
+            onClick={async () => {
               await flush.current?.();
-              setHistory(await api.history(null));
-            })
-          }
-        >
-          History
-        </button>
-        <button
-          onClick={async () => {
-            await flush.current?.();
-            await flushTyped();
-            setDialog("backup");
-          }}
-        >
-          Back up…
-        </button>
-        <button
-          id="export-all"
-          onClick={async () => {
-            await flush.current?.();
-            setExporting({ only: null });
-          }}
-        >
-          Export…
-        </button>
-        <button onClick={() => close("project")}>Close project</button>
+              await flushTyped();
+              setDialog("backup");
+            }}
+          >
+            Back up…
+          </button>
+          <button
+            id="export-all"
+            onClick={async () => {
+              await flush.current?.();
+              setExporting({ only: null });
+            }}
+          >
+            Export to Word…
+          </button>
+          <button onClick={() => close("project")}>Close project</button>
+        </Menu>
         {home.can_share && (
           <button
             className="primary"
@@ -458,6 +460,7 @@ export function App() {
               evidence={evidence.filter((e) => e.source === source.id)}
               run={run}
               details={details}
+              writing={split && interpretation ? interpretation.title : undefined}
               quoteBeside={
                 split
                   ? async (block, focus) => {
