@@ -107,16 +107,25 @@ class Person {
     if (clear) await this.call("POST", `/element/${id}/clear`, {});
     await this.call("POST", `/element/${id}/value`, { text });
   }
-  /** Choose from a menu, whose choices can't be seen or clicked while it is closed. */
+  /** Choose from a menu, whose choices can't be seen or clicked while it is closed. Waits for
+   *  the choice, because it may be something that is still arriving from a colleague. */
   async choose(css, text) {
     await this.find(css);
-    await this.run(
-      `const menu = document.querySelector(arguments[0]);
-       menu.value = [...menu.options].find((o) => o.textContent.includes(arguments[1])).value;
-       menu.dispatchEvent(new Event("change", { bubbles: true }))`,
-      css,
-      text,
-    );
+    for (let i = 0; i < 100; i++) {
+      const chosen = await this.run(
+        `const menu = document.querySelector(arguments[0]);
+         const choice = [...(menu?.options ?? [])].find((o) => o.textContent.includes(arguments[1]));
+         if (!choice) return false;
+         menu.value = choice.value;
+         menu.dispatchEvent(new Event("change", { bubbles: true }));
+         return true`,
+        css,
+        text,
+      );
+      if (chosen) return;
+      await sleep(100);
+    }
+    throw new Error(`${this.name}: ${css} has no choice "${text}"`);
   }
   field(label, text) {
     return this.run(
