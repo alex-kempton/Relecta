@@ -203,6 +203,14 @@ class Person {
     const actions = [...text].flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }]);
     await this.call("POST", "/actions", { actions: [{ type: "key", id: "keys", actions }] });
   }
+  /** Press a letter with Control. */
+  async control(letter) {
+    const key = (type, value) => ({ type, value });
+    await this.call("POST", "/actions", {
+      actions: [{ type: "key", id: "keys", actions: [key("keyDown", "\uE009"), key("keyDown", letter), key("keyUp", letter), key("keyUp", "\uE009")] }],
+    });
+    await sleep(100);
+  }
   /** Continue the open interpretation at its end. */
   async write(text) {
     await this.click("#writing .cm-line");
@@ -421,6 +429,17 @@ try {
   await ana.find(".history", "kept Ana's");
   await ana.shot("7-code");
 
+  // What isn't saved yet is still there after looking at something else.
+  await ana.type("#definition", " or a place");
+  await ana.click(".codes button", "Safety");
+  await ana.find("main .code-name", "");
+  await ana.click(".codes button", "Trust");
+  await ana.find("#unsaved");
+  assert.equal(await ana.run("return document.querySelector('#definition').value"), "Relying on a person or a place");
+  await ana.click("#definition");
+  await ana.press("\uE003".repeat(" or a place".length));
+  await ana.find("#save-code:disabled");
+
   // Ana can jump to Ben's passage but not remove it.
   await ana.click(".passages button", "Ben");
   await ana.click("mark", "felt safe there");
@@ -468,6 +487,45 @@ try {
   await ana.find(".history", "combined Ana's and their own text");
   await ana.shot("12-combined");
 
+  // An earlier version can be read, and gone on with. So can the later one.
+  const now = (await textOf(ana)).trim();
+  await ana.run(`[...document.querySelectorAll(".history button")].at(-2).click()`);
+  await ana.find("dialog .read-text", "Second idea.");
+  await ana.shot("12-earlier");
+  await ana.click("#put-back");
+  await ana.find("body:not(:has(dialog))");
+  await ana.find(".interpretation [role=status]", "Saved");
+  assert.equal((await textOf(ana)).trim(), "First idea.\n\nSecond idea.");
+  await ana.click(".history li:nth-child(2) button");
+  await ana.click("#put-back:not(:disabled)");
+  await ana.find("#writing", "And more.");
+  await ana.find(".interpretation [role=status]", "Saved");
+  assert.equal((await textOf(ana)).trim(), now);
+
+  // Ana deletes something that Ben is typing in just then. What he typed stays.
+  await ana.click("[aria-label='Add an interpretation']");
+  await ana.type("#new-interpretation", "Passing thought");
+  await ana.click("#add-interpretation");
+  await ana.find("#writing");
+  await ana.share();
+  await carry(ana, ben);
+  await ben.open(".interpretations button", "Passing thought");
+  await ben.find("#writing");
+  await ana.click("button", "Delete…");
+  await ana.click("dialog button.danger");
+  await ana.find("main", "Choose a source to read");
+  await ana.share();
+  await ben.write("Worth keeping.");
+  await carry(ana, ben);
+  await ben.find(".interpretation", "Ana deleted this");
+  assert.equal((await textOf(ben)).trim(), "Worth keeping.");
+  await ben.click("button", "Delete…");
+  await ben.click("dialog button.danger");
+  await ben.find("main", "Choose a source to read");
+  await ben.share();
+  await carry(ben, ana);
+  await ben.open(".interpretations button", "What is trust?");
+
   // Ana keeps an interpretation private, and links to it from the shared one.
   await ana.click("[aria-label='Add an interpretation']");
   await ana.type("#new-interpretation", "Doubts about Ben\uE007Are they too quick?");
@@ -509,6 +567,20 @@ try {
   await ana.click(".toast button", "Open");
   await ana.find(".quote-line", "one nurse who listened");
   await ana.shot("16-writing");
+  // Other programs get what people see. Cut and pasted in Strand, links stay links.
+  const whole = await textOf(ana);
+  await ana.click("#writing .cm-line");
+  for (const letter of "axv") await ana.control(letter);
+  await ana.find("#writing .chip.passage", "Interview 1, p. 2");
+  assert.equal((await textOf(ana)).trim(), whole.trim());
+  for (const letter of "ac") await ana.control(letter);
+  await ana.open("[aria-label='New code']");
+  await ana.control("v");
+  const pasted = await ana.run("return document.querySelector(\"[aria-label='New code']\").value");
+  assert.match(pasted, /one nurse who listened.*— Interview 1, p\. 2/);
+  assert(!pasted.includes("strand:") && !pasted.includes(">"));
+  await ana.control("a");
+  await ana.press("\uE003");
   await ana.click(".chip.passage", "Interview 1, p. 2");
   await ana.find("mark.quoted[aria-pressed=true]", "one nurse who listened");
   await ana.open(".codes button", "Barriers");
@@ -796,6 +868,17 @@ try {
   await cy.click("#back-up");
   await cy.find("dialog", "On my own 1.strandbackup");
   await cy.click("#backup-close");
+  // What was typed but not added is still there when opening the project again.
+  await cy.open("[aria-label='Add an interpretation']");
+  await cy.type("#new-interpretation", "A thought in between");
+  await cy.click(".keep-private");
+  await cy.click("button", "Close project");
+  await cy.click(".recent button", "On my own");
+  await cy.open("[aria-label='Add an interpretation']");
+  assert.deepEqual(
+    await cy.run("return [document.querySelector('#new-interpretation').value, document.querySelector('.keep-private').checked]"),
+    ["A thought in between", true],
+  );
   await cy.click("button", "Close project");
   await cy.click("[role=tab]", "Restore a backup");
   await cy.click(".recent button", "On my own 1");

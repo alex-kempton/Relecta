@@ -18,6 +18,8 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. *Str
   "Share" when you are ready; colleagues' work arrives by itself. Everyone's coding is
   kept separately. If two people change the same thing, both versions are kept and
   you decide between them whenever you like.
+- **Go back to earlier versions** of an interpretation, to see how your understanding changed or
+  to go on from there. Once you share it, colleagues can read its earlier versions too.
 - **Keep an interpretation private.** It stays on your computer, and so does its title.
 
 ![An interpretation with its passages to the right, and folders in the list](docs/folders.png)
@@ -43,7 +45,8 @@ Strand contacts no server and has no accounts. It only writes to the folder you 
 
 - **It can't be undone.** Everyone who can open the folder gets the PDFs, coding,
   finished field notes and shared interpretations, with who did what and when. Deleting something later
-  hides it, but it stays in the history and in colleagues' copies.
+  hides it, but it stays in the history and in colleagues' copies. An interpretation, field
+  note or linked passage that you delete before it was ever shared, is never shared.
 - **PDFs are shared as they are, with every name in them.** Strand can't take names out, so
   do that before you add a PDF, in the document it was made from. Black boxes drawn over
   words often leave the words underneath. Strand lets you search a PDF for names first, but
