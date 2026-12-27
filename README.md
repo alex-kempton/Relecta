@@ -115,6 +115,9 @@ xvfb-run -s "-screen 0 1400x1200x24" npm run e2e
 
 Every change to `main` is built and tested on Linux, Mac and an iPad simulator.
 
+Claude Code reviews its work for security, privacy and quality before it pushes, as described in
+`.claude/skills/review-before-push`. `CLAUDE.md` says how to switch on the lock for that.
+
 | Where | What |
 |---|---|
 | `crates/core` | Changes, combining them, storage and the shared folder. No interface code. |

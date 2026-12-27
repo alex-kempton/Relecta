@@ -1,0 +1,13 @@
+#!/bin/sh
+# Claude may only push commits it has reviewed. Pushes by people aren't held up.
+[ -n "$CLAUDECODE" ] || exit 0
+reviewed=$(git rev-parse --git-path strand-reviewed)
+while read -r _ commit _ _; do
+  # All zeros: something is deleted.
+  case $commit in *[!0]*) ;; *) continue ;; esac
+  if ! grep -qxF "$commit" "$reviewed" 2>/dev/null; then
+    echo "Not pushed: $commit hasn't been reviewed." >&2
+    echo "Follow .claude/skills/review-before-push/SKILL.md first." >&2
+    exit 1
+  fi
+done
