@@ -4,7 +4,6 @@ import type { Bearing, Interpretation, InterpretationEdit } from "./api";
 
 export type Status = "question" | "considering" | "holding" | "rejected";
 
-export const ASKS = "What does this mean?";
 export const HINT = "What something means to the people you study, or what you think is going on.";
 export const STATUSES: Record<Status, string> = {
   question: "Open question",

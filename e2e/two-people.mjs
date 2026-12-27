@@ -599,7 +599,7 @@ try {
   await ana.click("#add-evidence:not(:disabled)");
   await ana.find("mark.bears", "I never");
   await ana.open(".interpretations button", "Trust needs time.");
-  await ana.find(".interpretation .hint", "Nothing challenges this yet");
+  await ana.find(".interpretation h3", "Supports");
   await ana.share();
   await carry(ana, ben);
 
@@ -613,20 +613,20 @@ try {
   await ben.shot("26-interpret-narrow");
   await ben.click("#add-evidence:not(:disabled)");
   await ben.click(".interpreted .link", "Trust needs time.");
-  await ben.click("#add-rival");
+  await ben.choose("#add-rival", "Write a new one…");
   await ben.type("#new-interpretation", "Trust needs one person who listens.");
   await ben.click("#add-interpretation");
   await ben.find(".rival h2", "one person who listens");
   // Both change their view of it, differently.
-  await ben.click(".standing label", "Rejected");
+  await ben.choose("#status", "Rejected");
   await ben.find("#save-status:disabled");
-  await ben.click(".standing label", "Considering");
+  await ben.choose("#status", "Considering");
   await ben.type("#status-why", "One nurse was enough");
   // A reason that was typed first stays.
-  await ben.click(".standing label", "Rejected");
+  await ben.choose("#status", "Rejected");
   await ben.click("#save-status:not(:disabled)");
   await ben.find("#save-status:disabled");
-  await ana.click(".standing label", "Holding for now");
+  await ana.choose("#status", "Holding for now");
   await ana.click("#save-status:not(:disabled)");
   await ana.find(".interpretations .tag", "holding");
   await ana.share();
@@ -648,7 +648,7 @@ try {
   // Passages lead back to their place, and what is typed just before a change of status stays.
   await ana.click(".interpretations button", "one person who listens");
   await ana.write("As she says herself.");
-  await ana.click(".standing label", "Open question");
+  await ana.choose("#status", "Open question");
   await ana.click("#save-status:not(:disabled)");
   await ana.find(".interpretations .question", "one person who listens");
   await ana.find("#writing", "As she says herself.");
@@ -668,7 +668,7 @@ try {
   await carry(ana, ben);
   // Ben sees that it was settled his way.
   await ben.find(".interpretation:not(:has(.conflict)) h3", "Challenges");
-  assert.equal(await ben.run("return document.querySelector('.standing input:checked').value"), "rejected");
+  assert.equal(await ben.run("return document.querySelector('#status').value"), "rejected");
   await ben.shot("29-interpretation-narrow");
 
   // Ben writes a field note. Until it is finished, nobody else gets any of it.

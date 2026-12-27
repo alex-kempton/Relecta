@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Bearing, type Evidence, type Interpretation, type Snapshot } from "./api";
-import { ASKS, BEARING_COLOURS, BEARINGS, isRejected, titled } from "./interpret";
+import { BEARING_COLOURS, BEARINGS, isRejected, titled } from "./interpret";
 import { RemoveEvidence } from "./InterpretationView";
 import { when } from "./ui";
 
@@ -78,7 +78,7 @@ interface Draft {
 const drafts = new Map<string, Draft>();
 
 /** Interpretations to choose from, with those that were rejected last. */
-function Choices({ from }: { from: Interpretation[] }) {
+export function Choices({ from }: { from: Interpretation[] }) {
   const option = (i: Interpretation) => (
     <option key={i.id} value={i.id}>
       {i.title}
@@ -155,8 +155,8 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
           <textarea
             id="interpret"
             rows={5}
-            aria-label={ASKS}
-            placeholder={`${ASKS} The first line becomes the title.`}
+            aria-label="Interpretation"
+            placeholder="The first line becomes the title."
             value={written}
             onChange={(e) => edit({ written: e.target.value })}
           />

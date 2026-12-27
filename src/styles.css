@@ -246,6 +246,7 @@ nav .rejected .label { color: var(--muted); }
 .interpretation .unsure li { border-color: #7d8784; }
 .interpretation .row { flex-wrap: wrap; }
 .interpretation .standing .row { flex-wrap: nowrap; }
+.interpretation .standing select { flex-shrink: 0; }
 .interpretation .row select { width: auto; max-width: 260px; }
 .new-interpretation textarea { font: 18px/1.5 var(--read); resize: vertical; }
 .note-view textarea { flex: 1 0 240px; resize: none; font: 17px/1.65 var(--read); padding: 18px 20px; }

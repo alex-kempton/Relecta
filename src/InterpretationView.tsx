@@ -11,10 +11,10 @@ import {
 } from "./api";
 import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } from "./Decisions";
 import { FromFile } from "./FromFile";
-import { ASKS, BEARINGS, editable, HINT, isRejected, readStatus, STATUSES, titled, writeStatus, type Status } from "./interpret";
+import { BEARINGS, editable, HINT, readStatus, STATUSES, titled, writeStatus, type Status } from "./interpret";
 import { mentionedIn, placeName, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
-import { PrivateChoice } from "./PassagePanel";
+import { Choices, PrivateChoice } from "./PassagePanel";
 import { TextEditor, type Insert } from "./TextEditor";
 import { Dialog, when } from "./ui";
 
@@ -175,7 +175,7 @@ export function InterpretationView(props: {
         </span>
       </div>
       <label className="field">
-        <span title={HINT}>{ASKS}</span>
+        Title
         <input
           className="code-name"
           id="title"
@@ -346,16 +346,20 @@ function Standing(props: {
         setDraft(undefined);
       }}
     >
-      <fieldset className="choices" disabled={disabled}>
-        <legend>How do you see it now?</legend>
-        {(Object.keys(STATUSES) as Status[]).map((s) => (
-          <label key={s}>
-            <input type="radio" name="status" value={s} checked={status === s} onChange={() => edit({ status: s })} />
-            {STATUSES[s]}
-          </label>
-        ))}
-      </fieldset>
+      <label htmlFor="status">Status</label>
       <div className="row">
+        <select
+          id="status"
+          disabled={disabled}
+          value={status}
+          onChange={(e) => edit({ status: e.target.value as Status })}
+        >
+          {(Object.keys(STATUSES) as Status[]).map((s) => (
+            <option key={s} value={s}>
+              {STATUSES[s]}
+            </option>
+          ))}
+        </select>
         <textarea
           id="status-why"
           rows={1}
@@ -427,8 +431,7 @@ function Beside(props: Linked) {
         })}
       </div>
       <section>
-        <h2>Rivals</h2>
-        <p className="hint">Another interpretation of the same thing stands beside this one, with its passages.</p>
+        <h2>Rival interpretations</h2>
         {adding ? (
           <NewInterpretation
             snap={snap}
@@ -442,30 +445,23 @@ function Beside(props: Linked) {
           />
         ) : (
           <div className="row">
-            <button id="add-rival" onClick={() => setAdding(true)}>
-              Write a rival…
-            </button>
-            {others.length > 0 && (
-              <select
-                id="set-beside"
-                aria-label="Set beside an interpretation you already have"
-                value=""
-                onChange={async (e) => {
-                  const other = e.target.value;
-                  const next = await run(() => api.addRival(now.id, other));
-                  if (next) onSnap(next);
-                }}
-              >
-                <option value="" disabled>
-                  Set beside…
-                </option>
-                {others.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.title}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select
+              id="add-rival"
+              aria-label="Add a rival interpretation"
+              value=""
+              onChange={async (e) => {
+                const other = e.target.value;
+                if (other === "new") return setAdding(true);
+                const next = await run(() => api.addRival(now.id, other));
+                if (next) onSnap(next);
+              }}
+            >
+              <option value="" disabled>
+                Add a rival interpretation…
+              </option>
+              <option value="new">Write a new one…</option>
+              <Choices from={others} />
+            </select>
           </div>
         )}
       </section>
@@ -502,12 +498,10 @@ function EvidenceFor(props: Linked) {
       )}
       {(Object.keys(BEARINGS) as Bearing[]).map((bearing) => {
         const here = all.filter((e) => e.bearing === bearing);
-        const missing = bearing === "challenges" && all.length > 0 && !isRejected(interpretation);
-        if (here.length === 0 && !missing) return null;
+        if (here.length === 0) return null;
         return (
           <div key={bearing} className={bearing}>
             <h3>{BEARINGS[bearing]}</h3>
-            {here.length === 0 && <p className="hint">Nothing challenges this yet. What would?</p>}
             <ul className="passages">{here.map(item)}</ul>
           </div>
         );
@@ -567,7 +561,7 @@ export function NewInterpretation(props: {
     >
       {!rivalOf && <h2>New interpretation</h2>}
       <label className="field">
-        {rivalOf ? "How else could this be understood?" : ASKS}
+        {rivalOf ? "New rival interpretation" : "Interpretation"}
         <textarea
           id="new-interpretation"
           rows={5}
