@@ -6,15 +6,15 @@ import {
   type Evidence,
   type HistoryEntry,
   type Interpretation,
-  type InterpretationEdit,
   type Snapshot,
 } from "./api";
 import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } from "./Decisions";
+import { FolderChoice } from "./Folders";
 import { FromFile } from "./FromFile";
-import { BEARINGS, editable, HINT, readStatus, STATUSES, titled, writeStatus, type Status } from "./interpret";
+import { BEARINGS, HINT, titled } from "./interpret";
 import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
-import { Choices, PrivateChoice } from "./PassagePanel";
+import { PrivateChoice } from "./PassagePanel";
 import { dragPassage, TextEditor, type Insert } from "./TextEditor";
 import { Dialog, when } from "./ui";
 
@@ -140,7 +140,6 @@ export function InterpretationView(props: {
   const canChoose = isPrivate || snap.unsent.includes(id);
   const decision = decisionOn(snap, id, "text");
   const short = snap.decisions.filter((d) => d.item === id && d.field !== "text");
-  const open = (field: "title" | "status") => short.some((d) => d.field === field);
   const current = shownVersion(stored, snap, textHeads(base.current)).heads.text?.[0];
   const others = snap.evidence.some((e) => e.interpretation === id && e.coder !== snap.me);
   /** Settle the texts, after saving what was being typed in one of them. */
@@ -152,18 +151,6 @@ export function InterpretationView(props: {
         return api.decide(now, value(now));
       }),
     );
-  /** Change how it is seen, starting from what is shown. */
-  const change = async (from: Interpretation, change: Partial<InterpretationEdit>): Promise<boolean> => {
-    let done = false;
-    await then(async () => {
-      const seen = editable(from);
-      const next = await run(() => api.updateInterpretation(id, { ...seen, ...change }, seen, from.heads));
-      done = next !== undefined;
-      return next?.[1];
-    }, false);
-    return done;
-  };
-
   const edit = (change: { title?: string; text?: string }) => {
     now.current = { ...now.current, ...change };
     if (change.title !== undefined) setTitle(change.title);
@@ -190,7 +177,7 @@ export function InterpretationView(props: {
         <input
           className="code-name"
           id="title"
-          disabled={open("title")}
+          disabled={short.some((d) => d.field === "title")}
           value={title}
           onChange={(e) => edit({ title: e.target.value })}
           onBlur={() => void save()}
@@ -221,6 +208,7 @@ export function InterpretationView(props: {
               : "Everyone in the project can read and edit it."}
         </span>
       </div>
+      <FolderChoice item={stored} holds="interpretations" snap={snap} run={run} onSnap={onSnap} />
       {decision && (
         <section className="conflict" id="versions">
           <p>
@@ -267,7 +255,6 @@ export function InterpretationView(props: {
             onBlur={() => void save()}
             onOpen={props.onOpen}
           />
-          <Standing key={stored.status} interpretation={stored} disabled={open("status")} onChange={change} />
           <MentionedIn
             by={mentionedIn(snap.interpretations, "interpretation", id)}
             onOpen={(id) => props.onOpen({ kind: "interpretation", id })}
@@ -277,7 +264,6 @@ export function InterpretationView(props: {
           <h2>Passages</h2>
           <EvidenceFor {...props} />
         </section>
-        <Rivals {...props} />
       </div>
       <div className="row">
         {text === "" && <FromFile run={run} onText={(text) => (edit({ text }), void save())} />}
@@ -303,8 +289,7 @@ export function InterpretationView(props: {
               ? "It is only on this computer, so it will be gone for good, apart from your backups."
               : canChoose
                 ? "It was never shared, but its text stays in the project's history, which is shared."
-                : "It disappears for everyone once you share. Its text stays in the project's history."}{" "}
-            If you no longer believe it, you can also reject it and write down why.
+                : "It disappears for everyone once you share. Its text stays in the project's history."}
           </p>
           <div className="actions">
             <button onClick={() => setDeleting(false)}>Keep it</button>
@@ -329,77 +314,6 @@ export function InterpretationView(props: {
   );
 }
 
-// Reasons that were typed but not saved yet, so that following a passage into a
-// source doesn't lose them.
-const views = new Map<string, { status: Status; why: string; from: Interpretation }>();
-
-/** How it is seen now. */
-function Standing(props: {
-  interpretation: Interpretation;
-  disabled: boolean;
-  onChange: (from: Interpretation, change: Partial<InterpretationEdit>) => Promise<boolean>;
-}) {
-  const { interpretation: now, disabled } = props;
-  const [draft, setDraft] = useState(() => {
-    const kept = views.get(now.id);
-    return kept?.from.status === now.status ? kept : undefined;
-  });
-  const before = readStatus(now.status);
-  const status = draft?.status ?? before.status;
-  const why = draft?.why ?? before.why;
-  const edit = (change: { status?: Status; why?: string }) => {
-    // An earlier reason belongs to that view of it, not to the next. What was just typed stays.
-    const moved = change.status !== undefined && change.status !== status && !draft;
-    const next = { status, why: moved ? "" : why, from: draft?.from ?? now, ...change };
-    views.set(now.id, next);
-    setDraft(next);
-  };
-  const after = writeStatus(status, why);
-  return (
-    <form
-      className="standing"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!(await props.onChange(draft?.from ?? now, { status: after }))) return;
-        views.delete(now.id);
-        setDraft(undefined);
-      }}
-    >
-      <label htmlFor="status">Status</label>
-      <div className="row">
-        <select
-          id="status"
-          disabled={disabled}
-          value={status}
-          onChange={(e) => edit({ status: e.target.value as Status })}
-        >
-          {(Object.keys(STATUSES) as Status[]).map((s) => (
-            <option key={s} value={s}>
-              {STATUSES[s]}
-            </option>
-          ))}
-        </select>
-        <textarea
-          id="status-why"
-          rows={1}
-          aria-label={status === "rejected" ? "Why do you reject it?" : "Why? (optional)"}
-          placeholder={status === "rejected" ? "Why do you reject it?" : "Why? (optional)"}
-          disabled={disabled}
-          value={why}
-          onChange={(e) => edit({ why: e.target.value })}
-        />
-        <button
-          className="primary"
-          id="save-status"
-          disabled={disabled || after === now.status || (status === "rejected" && !why.trim())}
-        >
-          Save
-        </button>
-      </div>
-    </form>
-  );
-}
-
 interface Linked {
   interpretation: Interpretation;
   snap: Snapshot;
@@ -409,82 +323,7 @@ interface Linked {
   onOpenPassage: (source: string, at: number, coder: string) => void;
 }
 
-/** The rivals of an interpretation, with their passages. */
-function Rivals(props: Linked) {
-  const { interpretation: now, snap, run, onSnap } = props;
-  const [adding, setAdding] = useState(false);
-  const links = snap.rivals.filter((r) => r.interpretations.includes(now.id));
-  const isRival = (i: Interpretation) => i.id !== now.id && links.some((r) => r.interpretations.includes(i.id));
-  const rivals = snap.interpretations.filter(isRival);
-  const others = snap.interpretations.filter((i) => i.id !== now.id && !rivals.includes(i));
-  return (
-    <section className="rivals">
-      <h2>Rival interpretations</h2>
-      {rivals.length > 0 && (
-        <div className="beside">
-          {rivals.map((r) => {
-            const own = links.find((l) => l.interpretations.includes(r.id) && l.coder === snap.me);
-            return (
-              <section className="evidence rival" key={r.id} aria-label={`Rival: ${r.title}`}>
-                <h3>
-                  <button onClick={() => props.onOpen({ kind: "interpretation", id: r.id })}>{r.title}</button>
-                </h3>
-                <p className="hint">
-                  {STATUSES[readStatus(r.status).status]}
-                  {own && (
-                    <button
-                      onClick={async () => {
-                        const next = await run(() => api.removeRival(own.id));
-                        if (next) onSnap(next);
-                      }}
-                    >
-                      Not a rival
-                    </button>
-                  )}
-                </p>
-                <EvidenceFor {...props} interpretation={r} />
-              </section>
-            );
-          })}
-        </div>
-      )}
-      {adding ? (
-        <NewInterpretation
-          snap={snap}
-          rivalOf={now.id}
-          run={run}
-          onCancel={() => setAdding(false)}
-          onAdded={(_, next) => {
-            setAdding(false);
-            onSnap(next);
-          }}
-        />
-      ) : (
-        <div className="row">
-          <select
-            id="add-rival"
-            aria-label="Add a rival interpretation"
-            value=""
-            onChange={async (e) => {
-              const other = e.target.value;
-              if (other === "new") return setAdding(true);
-              const next = await run(() => api.addRival(now.id, other));
-              if (next) onSnap(next);
-            }}
-          >
-            <option value="" disabled>
-              Add a rival interpretation…
-            </option>
-            <option value="new">Write a new one…</option>
-            <Choices from={others} />
-          </select>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Always everyone's, so that no challenge is overlooked. */
+/** The passages linked to an interpretation: always everyone's, so that no challenge is overlooked. */
 function EvidenceFor(props: Linked) {
   const { interpretation, snap } = props;
   const all = snap.evidence.filter((e) => e.interpretation === interpretation.id);
@@ -547,18 +386,16 @@ export function RemoveEvidence(props: { id: string; run: Run; onSnap: (snap: Sna
 // What has been typed but not added yet.
 const beginnings = new Map<string, string>();
 
-/** Write down a new interpretation, perhaps as a rival of another. */
+/** Write down a new interpretation. */
 export function NewInterpretation(props: {
   snap: Snapshot;
-  rivalOf?: string;
   run: Run;
   onAdded: (id: string, snap: Snapshot) => void;
   onCancel: () => void;
 }) {
-  const { snap, rivalOf } = props;
-  const key = `${snap.id}:${rivalOf ?? ""}`;
+  const key = props.snap.id;
   const [written, setWritten] = useState(beginnings.get(key) ?? "");
-  const [isPrivate, setPrivate] = useState(rivalOf !== undefined && snap.private.includes(rivalOf));
+  const [isPrivate, setPrivate] = useState(false);
   const [busy, setBusy] = useState(false);
   const edit = (next: string) => {
     beginnings.set(key, next);
@@ -572,16 +409,16 @@ export function NewInterpretation(props: {
         if (busy) return;
         setBusy(true);
         const { title, text } = titled(written);
-        const added = await props.run(() => api.addInterpretation(title, text, isPrivate, rivalOf ?? null));
+        const added = await props.run(() => api.addInterpretation(title, text, isPrivate));
         setBusy(false);
         if (!added) return;
         edit("");
         props.onAdded(...added);
       }}
     >
-      {!rivalOf && <h2>New interpretation</h2>}
+      <h2>New interpretation</h2>
       <label className="field">
-        {rivalOf ? "New rival interpretation" : "Interpretation"}
+        Interpretation
         <textarea
           id="new-interpretation"
           rows={5}
@@ -590,7 +427,7 @@ export function NewInterpretation(props: {
           value={written}
           onChange={(e) => edit(e.target.value)}
         />
-        {!rivalOf && <small>{HINT}</small>}
+        <small>{HINT}</small>
       </label>
       <PrivateChoice checked={isPrivate} onChange={setPrivate} />
       <div className="row">

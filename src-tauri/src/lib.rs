@@ -330,9 +330,8 @@ fn add_interpretation(
     title: String,
     text: String,
     private: bool,
-    rival_of: Option<Id>,
 ) -> Reply<(Id, Snapshot)> {
-    lock(&app).change(|p| p.add_interpretation(&order, &title, &text, private, rival_of))
+    lock(&app).change(|p| p.add_interpretation(&order, &title, &text, private, None))
 }
 
 #[tauri::command(async)]
@@ -357,13 +356,23 @@ fn delete_interpretation(app: Shared, id: Id) -> Reply<Snapshot> {
 }
 
 #[tauri::command(async)]
-fn add_rival(app: Shared, one: Id, other: Id) -> Reply<Snapshot> {
-    Ok(lock(&app).change(|p| p.add_rival(one, other))?.1)
+fn add_folder(app: Shared, name: String, holds: Holds) -> Reply<(Id, Snapshot)> {
+    lock(&app).change(|p| p.add_folder(&name, holds))
 }
 
 #[tauri::command(async)]
-fn remove_rival(app: Shared, id: Id) -> Reply<Snapshot> {
-    Ok(lock(&app).change(|p| p.remove_rival(id))?.1)
+fn rename_folder(app: Shared, id: Id, name: String) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.rename_folder(id, &name))?.1)
+}
+
+#[tauri::command(async)]
+fn delete_folder(app: Shared, id: Id) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.delete_folder(id))?.1)
+}
+
+#[tauri::command(async)]
+fn put_in_folder(app: Shared, item: Id, folder: Option<Id>) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.put_in_folder(item, folder))?.1)
 }
 
 #[tauri::command(async)]
@@ -512,8 +521,10 @@ pub fn run() {
             update_interpretation,
             set_private,
             delete_interpretation,
-            add_rival,
-            remove_rival,
+            add_folder,
+            rename_folder,
+            delete_folder,
+            put_in_folder,
             add_evidence,
             remove_evidence,
             add_note,

@@ -603,7 +603,7 @@ try {
   await ana.share();
   await carry(ana, ben);
 
-  // Ben finds a challenge, by touch, and writes a rival.
+  // Ben finds a challenge, by touch, and writes an interpretation of his own.
   await ben.click(".close-details");
   await ben.touchSelect("one nurse who listened");
   await ben.click(".interpret-this");
@@ -613,47 +613,33 @@ try {
   await ben.shot("26-interpret-narrow");
   await ben.click("#add-evidence:not(:disabled)");
   await ben.click(".interpreted .link", "Trust needs time.");
-  await ben.choose("#add-rival", "Write a new one…");
+  await ben.open("[aria-label='Add an interpretation']");
   await ben.type("#new-interpretation", "Trust needs one person who listens.");
   await ben.click("#add-interpretation");
-  await ben.find(".rival h3", "one person who listens");
-  // Both change their view of it, differently.
-  await ben.choose("#status", "Rejected");
-  await ben.find("#save-status:disabled");
-  await ben.choose("#status", "Considering");
-  await ben.type("#status-why", "One nurse was enough");
-  // A reason that was typed first stays.
-  await ben.choose("#status", "Rejected");
-  await ben.click("#save-status:not(:disabled)");
-  await ben.find("#save-status:disabled");
-  await ana.choose("#status", "Holding for now");
-  await ana.click("#save-status:not(:disabled)");
-  await ana.find(".interpretations .tag", "holding");
+  await ben.find(".interpretation #title");
+  // He puts it in a new folder.
+  await ben.choose("#folder", "New folder…");
+  await ben.type("#folder-name", "About trust");
+  await ben.click("#save-folder:not(:disabled)");
+  await ben.click(".toggle");
+  await ben.find(".interpretations .folder", "one person who listens");
+  await ben.click(".toggle");
   await ana.share();
   await ben.share();
   await carry(ana, ben);
   await carry(ben, ana);
   await ana.find(".interpretation .challenges", "It took one person, not time");
-  await ana.find(".rival h3", "one person who listens");
+  await ana.find(".interpretations .folder", "one person who listens");
+  // Ana puts another in it.
+  await ana.choose("#folder", "About trust");
+  await ana.find(".interpretations .folder .tally", "2");
   await ana.shot("27-interpretation");
-  await ana.click(".conflict .option", "Rejected: One nurse was enough");
-  await ana.click(".conflict .decide:not(:disabled)");
-  await ana.find(".interpretations .rejected", "Trust needs time.");
-  // What is below moves up when the choice is gone.
-  await ana.find(".interpretation:not(:has(.conflict))");
-  await sleep(300);
-  await ana.click("button", "Show history");
-  await ana.find(".history", "kept Ben's view of it over their own");
 
-  // Passages lead back to their place, and what is typed just before a change of status stays.
-  await ana.click(".interpretations button", "one person who listens");
+  // Passages lead back to their place, and what is typed just before that stays.
   await ana.write("As she says herself.");
-  await ana.choose("#status", "Open question");
-  await ana.click("#save-status:not(:disabled)");
-  await ana.find(".interpretations .question", "one person who listens");
-  await ana.find("#writing", "As she says herself.");
-  await ana.click(".rival .challenges .passages button", "one nurse who listened");
+  await ana.click(".interpretation .challenges .passages button", "one nurse who listened");
   await ana.find("mark.bears[aria-pressed=true]", "one nurse who listened");
+  await ana.find("#writing", "As she says herself.");
   await ana.click("#close-writing");
   // They can link to each other.
   await ana.open(".interpretations button", "What is trust?");
@@ -663,13 +649,13 @@ try {
   await ana.press("\uE007");
   await ana.click(".chip.interpretation", "one person who listens");
   await ana.find(".interpretation .mentioned", "What is trust?");
-  await ana.shot("28-rival");
+  await ana.shot("28-linked");
   await ana.share();
   await carry(ana, ben);
-  // Ben sees that it was settled his way.
-  await ben.find(".interpretation:not(:has(.conflict)) h3", "Challenges");
-  assert.equal(await ben.run("return document.querySelector('#status').value"), "rejected");
-  await ben.shot("29-interpretation-narrow");
+  // Ben has the folder with both.
+  await ben.click(".toggle");
+  await ben.find(".interpretations .folder .tally", "2");
+  await ben.shot("29-folder-narrow");
 
   // Ben writes a field note. Until it is finished, nobody else gets any of it.
   await ben.open("[aria-label='Write a field note']");

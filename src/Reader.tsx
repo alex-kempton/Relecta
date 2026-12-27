@@ -348,7 +348,7 @@ export function Reader(props: {
     const done = await run(async () => {
       if ("create" in into) {
         const { title, text } = titled(into.create);
-        return api.addInterpretation(title, addBlock(text, block), false, null);
+        return api.addInterpretation(title, addBlock(text, block), false);
       }
       const { heads, ...now } = shownVersion(into, snap);
       const [, after] = await api.updateInterpretation(into.id, { ...now, text: addBlock(now.text, block) }, now, heads);

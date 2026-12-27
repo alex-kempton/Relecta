@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::change::{Bearing, Field, Heads, Observed};
+use crate::change::{Bearing, Field, Heads, Holds, Observed};
 use crate::id::Id;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,6 +43,9 @@ pub struct Code {
     pub definition: String,
     pub colour: String,
     pub parent: Option<Id>,
+    /// Only shown for a code at the top level. The others are where their parent is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
     /// The current versions of each field; pass them back when editing.
     pub heads: Heads,
     pub kept: Option<Kept>,
@@ -56,7 +59,10 @@ pub struct Interpretation {
     pub title: String,
     pub text: String,
     /// `question`, `considering`, `holding` or `rejected`, and on the lines below it why.
+    /// Like the order, no longer used or shown.
     pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
     pub created_by: Id,
     pub created_at: String,
     pub heads: Heads,
@@ -77,6 +83,13 @@ pub struct Coding {
     /// More than one if the same person did this on two computers.
     #[serde(skip)]
     pub all: Vec<Id>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Folder {
+    pub id: Id,
+    pub name: String,
+    pub holds: Holds,
 }
 
 /// Two interpretations of the same thing.
@@ -159,6 +172,9 @@ pub struct State {
     pub rivals: Vec<Rival>,
     /// Oldest first.
     pub evidence: Vec<Evidence>,
+    /// Left out if there are none, so that a project without them looks as it did in version 5.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<Folder>,
     pub decisions: Vec<Decision>,
     pub notices: Vec<Notice>,
 }

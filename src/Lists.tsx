@@ -1,5 +1,7 @@
-import type { Interpretation, Snapshot } from "./api";
-import { HINT, isRejected, readStatus } from "./interpret";
+import type { Run } from "./App";
+import type { Snapshot } from "./api";
+import { Foldered, NewFolder } from "./Folders";
+import { HINT } from "./interpret";
 import { day } from "./ui";
 
 /** Field notes in the list: those still being written, and then the rest, latest first. */
@@ -52,40 +54,34 @@ export function FieldNotes(props: {
 export function Interpretations(props: {
   snap: Snapshot;
   current: string | null;
+  run: Run;
+  onSnap: (snap: Snapshot) => void;
   onAdd: () => void;
   onOpen: (id: string) => void;
 }) {
   const { snap } = props;
-  // Rejected ones come last.
-  const rejected = (i: Interpretation) => Number(isRejected(i));
-  const sorted = [...snap.interpretations].sort((a, b) => rejected(a) - rejected(b));
   return (
     <section>
       <div className="section-head">
         <h2>Interpretations</h2>
+        <NewFolder {...props} holds="interpretations" />
         <button className="plus" title="Add an interpretation" aria-label="Add an interpretation" onClick={props.onAdd}>
           +
         </button>
       </div>
-      <ul className="interpretations">
-        {sorted.map((i) => {
-          const { status } = readStatus(i.status);
-          return (
-            <li key={i.id} className={status}>
-              <button
-                title={i.title}
-                aria-current={props.current === i.id ? "true" : undefined}
-                onClick={() => props.onOpen(i.id)}
-              >
-                <span className="label">{i.title}</span>
-                {status !== "considering" && <span className="tag">{status}</span>}
-                {snap.private.includes(i.id) && <span className="tag">private</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {sorted.length === 0 && <p className="hint">{HINT}</p>}
+      <Foldered {...props} holds="interpretations" items={snap.interpretations}>
+        {(i) => (
+          <button
+            title={i.title}
+            aria-current={props.current === i.id ? "true" : undefined}
+            onClick={() => props.onOpen(i.id)}
+          >
+            <span className="label">{i.title}</span>
+            {snap.private.includes(i.id) && <span className="tag">private</span>}
+          </button>
+        )}
+      </Foldered>
+      {snap.interpretations.length === 0 && <p className="hint">{HINT}</p>}
     </section>
   );
 }

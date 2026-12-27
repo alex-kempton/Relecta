@@ -33,6 +33,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
     let mut interpretations = Vec::new();
     let mut rivals: BTreeMap<([Id; 2], Id), Id> = BTreeMap::new();
     let mut evidence = Vec::new();
+    let mut deleted_folders: HashSet<Id> = HashSet::new();
 
     for (id, change) in &usable {
         let (id, at) = (*id, &change.at);
@@ -67,9 +68,29 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
             What::AddEvidence { interpretation, source, start, end, bearing, why } if !removed.contains(&id) => {
                 evidence.push((id, by, *interpretation, *source, *start, *end, *bearing, why, at));
             }
+            What::AddFolder { name, holds } => {
+                state.folders.push(Folder { id, name: name.clone(), holds: *holds });
+            }
+            What::DeleteFolder { folder } => {
+                deleted_folders.insert(*folder);
+            }
             _ => {}
         }
     }
+    // Where people didn't see each other's choice, everyone is shown the same one.
+    let latest = latest(&usable);
+    let latest = |id: &Id| latest.get(id).and_then(|ids| known.get(ids[0])).map(|c| &c.what);
+    state.folders.retain(|f| !deleted_folders.contains(&f.id));
+    for folder in &mut state.folders {
+        if let Some(What::RenameFolder { name, .. }) = latest(&folder.id) {
+            folder.name = name.clone();
+        }
+    }
+    let kept_folders: HashSet<Id> = state.folders.iter().map(|f| f.id).collect();
+    let folder_of = |id: &Id| match latest(id) {
+        Some(What::PutInFolder { folder, .. }) => folder.filter(|f| kept_folders.contains(f)),
+        _ => None,
+    };
     let quote = |source: &Id, start: usize, end: usize| -> String {
         texts.get(source).and_then(|t| t.get(start..end)).unwrap_or_default().iter().collect()
     };
@@ -108,6 +129,8 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
     for (id, by, at) in interpretations {
         fields.interpretation(id, by, at, used.contains(&id), &mut state);
     }
+    state.codes.iter_mut().for_each(|c| c.folder = folder_of(&c.id));
+    state.interpretations.iter_mut().for_each(|i| i.folder = folder_of(&i.id));
     let here: HashSet<Id> = state.interpretations.iter().map(|i| i.id).collect();
     for ((interpretations, coder), id) in rivals {
         if interpretations.iter().all(|i| here.contains(i)) {
@@ -121,6 +144,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
     state.codes.sort_by_key(|c| (name(&c.name), c.id));
     state.interpretations.sort_by_key(|i| (name(&i.title), i.id));
     state.rivals.sort_by_key(|r| r.id);
+    state.folders.sort_by_key(|f| (name(&f.name), f.id));
     state.evidence.sort_by(|a, b| (&a.created_at, a.id).cmp(&(&b.created_at, b.id)));
     state.decisions.sort_by_key(|d| (d.item, d.field));
     state.notices.sort_by(|a, b| (a.item, &a.text).cmp(&(b.item, &b.text)));
@@ -151,6 +175,18 @@ fn current(usable: &[(Id, &crate::change::Change)]) -> Current<'static> {
     }
     current.values_mut().for_each(|ids| ids.sort());
     current
+}
+
+/// For names of folders and what is in them: the versions nothing else replaces, lowest first.
+pub(crate) fn latest(usable: &[(Id, &crate::change::Change)]) -> HashMap<Id, Vec<Id>> {
+    let versions = || usable.iter().filter_map(|(id, c)| Some((*id, c.latest_of()?)));
+    let replaced: HashSet<Id> = versions().flat_map(|(_, (_, replaces))| replaces).copied().collect();
+    let mut latest: HashMap<Id, Vec<Id>> = HashMap::new();
+    for (id, (of, _)) in versions().filter(|(id, _)| !replaced.contains(id)) {
+        latest.entry(of).or_default().push(id);
+    }
+    latest.values_mut().for_each(|ids| ids.sort());
+    latest
 }
 
 struct Fields<'a> {
@@ -261,6 +297,7 @@ impl Fields<'_> {
                 definition: shown(1),
                 colour: shown(2),
                 parent: as_id(&groups[3].1[0].value),
+                folder: None,
                 heads: self.heads(*id, &CODE_FIELDS),
                 kept: self.kept(*id, &CODE_FIELDS),
             };
@@ -334,6 +371,7 @@ impl Fields<'_> {
             title,
             text: combined.unwrap_or_else(|| text(&texts[0])),
             status: text(&statuses[0]),
+            folder: None,
             created_by: by,
             created_at: at.to_string(),
             heads: self.heads(id, &INTERPRETATION_FIELDS),

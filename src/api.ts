@@ -32,8 +32,17 @@ export interface CodeEdit {
   colour: string;
   parent: string | null;
 }
+/** For codes or for interpretations, never both. */
+export type Holds = "codes" | "interpretations";
+export interface Folder {
+  id: string;
+  name: string;
+  holds: Holds;
+}
 export interface Code extends CodeEdit {
   id: string;
+  /** Only counts at the top level. Other codes are where their parent is. */
+  folder?: string;
   heads: Heads;
   kept: KeptDespite | null;
 }
@@ -48,26 +57,20 @@ export interface Coding {
   created_at: string;
 }
 export interface InterpretationEdit {
-  /** Part of project format 5, but no longer used or shown. Passed back unchanged. */
+  /** Part of the project format, but no longer used or shown. Passed back unchanged. */
   order: string;
   title: string;
   text: string;
-  /** See `readStatus`. */
+  /** Like `order`. */
   status: string;
 }
-/** Always provisional. */
 export interface Interpretation extends InterpretationEdit {
   id: string;
+  folder?: string;
   created_by: string;
   created_at: string;
   heads: Heads;
   kept: KeptDespite | null;
-}
-/** Two interpretations of the same thing. */
-export interface Rival {
-  id: string;
-  interpretations: [string, string];
-  coder: string;
 }
 export type Bearing = "supports" | "challenges" | "unsure";
 /** A passage that bears on an interpretation. */
@@ -123,8 +126,9 @@ export interface Snapshot {
   codes: Code[];
   codings: Coding[];
   interpretations: Interpretation[];
-  rivals: Rival[];
   evidence: Evidence[];
+  /** Left out if there are none. */
+  folders?: Folder[];
   decisions: Decision[];
   notices: { item: string; text: string }[];
   /** The latest first. */
@@ -204,16 +208,20 @@ export const api = {
   addCoding: (source: string, code: string, start: number, end: number, quote: string) =>
     invoke<Snapshot>("add_coding", { source, code, start, end, quote }),
   removeCoding: (id: string) => invoke<Snapshot>("remove_coding", { id }),
-  addInterpretation: (title: string, text: string, isPrivate: boolean, rivalOf: string | null) =>
-    invoke<[string, Snapshot]>("add_interpretation", { order: "first", title, text, private: isPrivate, rivalOf }),
+  addInterpretation: (title: string, text: string, isPrivate: boolean) =>
+    invoke<[string, Snapshot]>("add_interpretation", { order: "first", title, text, private: isPrivate }),
   /** Also returns the versions that now hold exactly what was typed. */
   updateInterpretation: (id: string, edit: InterpretationEdit, before: InterpretationEdit, heads: Heads) =>
     invoke<[Heads, Snapshot]>("update_interpretation", { id, edit, before, heads }),
   setPrivate: (id: string, isPrivate: boolean) =>
     invoke<Snapshot>("set_private", { id, private: isPrivate }),
   deleteInterpretation: (id: string) => invoke<Snapshot>("delete_interpretation", { id }),
-  addRival: (one: string, other: string) => invoke<Snapshot>("add_rival", { one, other }),
-  removeRival: (id: string) => invoke<Snapshot>("remove_rival", { id }),
+  addFolder: (name: string, holds: Holds) => invoke<[string, Snapshot]>("add_folder", { name, holds }),
+  renameFolder: (id: string, name: string) => invoke<Snapshot>("rename_folder", { id, name }),
+  /** What is in it stays. */
+  deleteFolder: (id: string) => invoke<Snapshot>("delete_folder", { id }),
+  /** Put a code or interpretation in a folder, or in none. */
+  putInFolder: (item: string, folder: string | null) => invoke<Snapshot>("put_in_folder", { item, folder }),
   addEvidence: (
     interpretation: string, source: string, start: number, end: number, quote: string, bearing: Bearing, why: string,
   ) => invoke<Snapshot>("add_evidence", { interpretation, source, start, end, quote, bearing, why }),

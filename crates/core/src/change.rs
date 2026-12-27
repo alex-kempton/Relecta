@@ -9,7 +9,9 @@ use crate::error::{msg, Result};
 use crate::id::{is_hex, Id};
 
 /// Files and projects say which format they are in. Others are refused.
-pub const FORMAT: u32 = 5;
+pub const FORMAT: u32 = 6;
+/// Version 6 only added folders, so everything in version 5 still means the same.
+pub const OLDEST: u32 = 5;
 
 // These limits are part of the format: a change that one computer accepts must
 // be accepted by all.
@@ -50,6 +52,14 @@ pub enum Bearing {
     Supports,
     Challenges,
     Unsure,
+}
+
+/// What a folder is for. It never holds both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Holds {
+    Codes,
+    Interpretations,
 }
 
 /// For each field, the versions a change replaces or an editor was looking at.
@@ -97,6 +107,13 @@ pub(crate) enum What {
     AddEvidence { interpretation: Id, source: Id, start: usize, end: usize, bearing: Bearing, why: String },
     RemoveEvidence { removes: Vec<Id> },
     Note { text: String },
+    AddFolder { name: String, holds: Holds },
+    /// `replaces` are earlier new names, if there are any.
+    RenameFolder { folder: Id, name: String, replaces: Vec<Id> },
+    /// What is in it stays, outside any folder.
+    DeleteFolder { folder: Id },
+    /// `replaces` are the times it was put somewhere before, if there are any.
+    PutInFolder { item: Id, folder: Option<Id>, replaces: Vec<Id> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -131,7 +148,17 @@ impl Change {
         };
         match &self.what {
             What::CreateProject { .. } | What::AddPerson { .. } | What::AddSource { .. } => {}
-            What::AddInterpretation {} | What::Note { .. } => {}
+            What::AddInterpretation {} | What::Note { .. } | What::AddFolder { .. } => {}
+            What::DeleteFolder { folder } => ids.push(*folder),
+            What::RenameFolder { folder, replaces, .. } => {
+                ids.push(*folder);
+                ids.extend(replaces);
+            }
+            What::PutInFolder { item, folder, replaces } => {
+                ids.push(*item);
+                ids.extend(folder);
+                ids.extend(replaces);
+            }
             What::AddCode { parent, .. } => ids.extend(parent),
             What::EditCode { code, set, replaces } => {
                 fields(code, replaces);
@@ -157,6 +184,16 @@ impl Change {
             | What::RemoveRival { removes }
             | What::RemoveEvidence { removes } => removes,
             _ => &[],
+        }
+    }
+
+    /// For what has just a latest version: what this is about, and the versions it replaces.
+    pub fn latest_of(&self) -> Option<(Id, &[Id])> {
+        match &self.what {
+            What::RenameFolder { folder: id, replaces, .. } | What::PutInFolder { item: id, replaces, .. } => {
+                Some((*id, replaces))
+            }
+            _ => None,
         }
     }
 
@@ -233,6 +270,10 @@ impl Change {
             What::AddRival { interpretations } => in_order(interpretations),
             What::AddEvidence { start, end, why, .. } => start < end && is_text(why, MAX_FIELD),
             What::Note { text } => !text.trim().is_empty() && is_text(text, MAX_FIELD),
+            What::AddFolder { name, .. } => is_title(name),
+            What::RenameFolder { name, replaces, .. } => is_title(name) && (replaces.is_empty() || in_order(replaces)),
+            What::DeleteFolder { .. } => true,
+            What::PutInFolder { replaces, .. } => replaces.is_empty() || in_order(replaces),
         };
         let person = matches!(self.what, What::AddPerson { .. });
         let signed = self.by.is_none() == person;

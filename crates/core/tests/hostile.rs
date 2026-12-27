@@ -115,6 +115,7 @@ fn changes_strand_would_never_make_are_refused() {
         let line = s.line(&parts);
         s.assert_refused(line);
     }
+    let ideas = s.t.ana.project.add_folder("Ideas", Holds::Interpretations).unwrap();
     // Interpretations that point at the wrong things, or say what they can't.
     let set = |field: &str, value: &str| {
         let old = title;
@@ -140,6 +141,14 @@ fn changes_strand_would_never_make_are_refused() {
         format!(r#""change":"add-evidence","interpretation":"{e}","source":"{source}","start":0,"end":999,"bearing":"supports","why":"""#),
         format!(r#""change":"add-evidence","interpretation":"{e}","source":"{source}","start":4,"end":4,"bearing":"supports","why":"""#),
         format!(r#""change":"remove-evidence","removes":["{e}"]"#),
+        // Folders for something else, or that aren't folders.
+        r#""change":"add-folder","name":"","holds":"codes""#.into(),
+        format!(r#""change":"put-in-folder","item":"{code}","folder":"{ideas}","replaces":[]"#),
+        format!(r#""change":"put-in-folder","item":"{e}","folder":"{code}","replaces":[]"#),
+        format!(r#""change":"put-in-folder","item":"{source}","folder":null,"replaces":[]"#),
+        format!(r#""change":"put-in-folder","item":"{e}","folder":"{ideas}","replaces":["{ideas}"]"#),
+        format!(r#""change":"rename-folder","folder":"{code}","name":"x","replaces":[]"#),
+        format!(r#""change":"delete-folder","folder":"{e}""#),
         field_note(r#"{"date":"2027-02-31","place":""}"#),
         field_note(r#"{"date":"yesterday","place":""}"#),
         field_note(r#"{"date":"2027-02-01","place":" x"}"#),
@@ -252,7 +261,7 @@ fn files_from_a_newer_version_wait_for_an_update() {
     let mut s = scene();
     let before = s.t.ana.snap().fingerprint;
     let note = s.line(r#""change":"note","text":"x""#);
-    s.push_as(6, std::slice::from_ref(&note));
+    s.push_as(7, std::slice::from_ref(&note));
     let line = s.line(r#""change":"add-video","title":"x""#);
     s.push(&[line, note.clone()]);
     // A field this version doesn't know must not be quietly dropped.
@@ -419,6 +428,8 @@ fn something_shared_after_a_backup_does_not_become_private_again() {
     t.ana.project.add_rival(m, other).unwrap();
     let add = |t: &mut Team, i, end, quote| t.ana.project.add_evidence(i, t.source, 0, end, quote, Bearing::Supports, "").unwrap();
     add(&mut t, other, 1, "I");
+    let folder = t.ana.project.add_folder("Quiet", Holds::Interpretations).unwrap();
+    t.ana.project.put_in_folder(m, Some(folder)).unwrap();
     let backup = t.dir.path().join("a.strandbackup");
     let regretted = add(&mut t, m, 7, "I never");
     t.ana.project.back_up(&backup).unwrap();
@@ -438,10 +449,15 @@ fn something_shared_after_a_backup_does_not_become_private_again() {
     let of = |id| snap.state.evidence.iter().filter(|e| e.interpretation == id).count();
     assert_eq!((of(snap.private[0]), of(m), of(other)), (1, 0, 1));
     assert_eq!((snap.state.rivals.len(), snap.unshared), (1, 0));
+    // What was put in a folder is there too, and can still be moved.
+    assert!(snap.state.interpretations.iter().filter(|i| i.folder == Some(folder)).count() == 2);
     drop(again);
     let again = Project::open(&t.dir.path().join("again")).unwrap();
     assert_eq!(again.state(), &snap.state);
     assert_eq!(again.snapshot().unwrap().fingerprint, t.ana.snap().fingerprint);
+    let mut again = again;
+    again.put_in_folder(m, None).unwrap();
+    assert_eq!(again.snapshot().unwrap().unshared, 1);
 }
 
 #[test]
@@ -503,7 +519,7 @@ fn folders_that_hold_something_else_are_refused() {
         body.push_str(&format!("{{\"changes\":0,\"sha256\":\"{sha}\"}}\n"));
         (format!("people/{}/{DEVICE}/000001-{}.strand", &id[..16], sha.short()), body)
     };
-    for (strand, why) in [(4, "earlier version"), (6, "newer version")] {
+    for (strand, why) in [(4, "earlier version"), (7, "newer version")] {
         let (name, body) = share(strand);
         refused(&|| put(&folder, &name, body.as_bytes()), why);
     }

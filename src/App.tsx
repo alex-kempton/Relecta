@@ -63,7 +63,7 @@ export function App() {
     if (latest.current && latest.current.revision > next.revision) return;
     latest.current = next;
     // Versions of what is no longer shown are nothing to decide about.
-    showSnap({ ...next, decisions: next.decisions.filter((d) => d.field !== "order") });
+    showSnap({ ...next, decisions: next.decisions.filter((d) => d.field !== "order" && d.field !== "status") });
   }, []);
 
   const refreshHome = useCallback(() => {
@@ -171,7 +171,7 @@ export function App() {
   const writeBeside = async () => {
     const added = await run(async () => {
       await flush.current?.();
-      return api.addInterpretation("Untitled", "", false, null);
+      return api.addInterpretation("Untitled", "", false);
     });
     if (added) {
       setSnap(added[1]);
@@ -346,6 +346,8 @@ export function App() {
         <Interpretations
           snap={snap}
           current={interpretation ? interpretation.id : null}
+          run={run}
+          onSnap={setSnap}
           onAdd={() => go({ kind: "new" })}
           onOpen={openInterpretation}
         />

@@ -12,7 +12,7 @@ import {
   type Version,
   problem,
 } from "./api";
-import { editable, readStatus, STATUSES } from "./interpret";
+import { editable } from "./interpret";
 import { Dialog, when } from "./ui";
 
 const FIELDS: Record<Field, string> = {
@@ -23,7 +23,7 @@ const FIELDS: Record<Field, string> = {
   title: "title",
   text: "text",
   order: "order",
-  status: "how you see it",
+  status: "status",
 };
 
 const names = (snap: Snapshot, ids: string[]) =>
@@ -75,16 +75,12 @@ export function DecisionCard(props: {
     if (d.field === "colour") {
       return <span className="swatch" style={{ background: value ?? "" }} title={value ?? ""} />;
     }
-    if (d.field === "status") {
-      const { status, why } = readStatus(value ?? "");
-      return why ? `${STATUSES[status]}: ${why}` : STATUSES[status];
-    }
     return value || <em>Empty</em>;
   };
   return (
     <fieldset className="conflict">
       <legend>
-        {d.field === "status" ? `“${d.subject}”` : d.subject}: {FIELDS[d.field]}
+        {d.subject}: {FIELDS[d.field]}
       </legend>
       {d.versions.map((v) => (
         <label key={v.ids[0]} className="option">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
-import { api, type Bearing, type Evidence, type Interpretation, type Snapshot } from "./api";
-import { BEARING_COLOURS, BEARINGS, isRejected, titled } from "./interpret";
+import { api, type Bearing, type Evidence, type Snapshot } from "./api";
+import { BEARING_COLOURS, BEARINGS, titled } from "./interpret";
 import { RemoveEvidence } from "./InterpretationView";
 import { when } from "./ui";
 
@@ -77,22 +77,6 @@ interface Draft {
 // doesn't lose it.
 const drafts = new Map<string, Draft>();
 
-/** Interpretations to choose from, with those that were rejected last. */
-export function Choices({ from }: { from: Interpretation[] }) {
-  const option = (i: Interpretation) => (
-    <option key={i.id} value={i.id}>
-      {i.title}
-    </option>
-  );
-  const rejected = from.filter(isRejected);
-  return (
-    <>
-      {from.filter((i) => !isRejected(i)).map(option)}
-      {rejected.length > 0 && <optgroup label="Rejected">{rejected.map(option)}</optgroup>}
-    </>
-  );
-}
-
 /** Link a passage to an interpretation: a new one, or one that is there already. */
 function InterpretForm(props: Common & { source: string; passage: Passage; onDone: () => void }) {
   const { source, passage, snap, run, onSnap } = props;
@@ -121,7 +105,7 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
           let id = target;
           if (!id) {
             const { title, text } = titled(written);
-            const [added, after] = await api.addInterpretation(title, text, isPrivate, null);
+            const [added, after] = await api.addInterpretation(title, text, isPrivate);
             // It exists now, so trying again mustn't add another.
             edit({ target: added, written: "" });
             onSnap(after);
@@ -146,7 +130,11 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
         >
           <option value="">New interpretation</option>
           <optgroup label="Link it to">
-            <Choices from={existing} />
+            {existing.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.title}
+              </option>
+            ))}
           </optgroup>
         </select>
       )}

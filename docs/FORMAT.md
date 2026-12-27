@@ -87,6 +87,10 @@ PDF and of its text, and neither can be swapped.
 | `add-evidence` | `interpretation`, `source`, `start`, `end`, `bearing`, `why` (may be empty) |
 | `add-coding` | `source`, `code`, `start`, `end` |
 | `remove-coding`, `remove-rival`, `remove-evidence` | `removes`: only one's own |
+| `add-folder` | `name`, `holds`: `codes` or `interpretations` |
+| `rename-folder` | `folder`, `name`, `replaces`: earlier `rename-folder` changes, or none |
+| `delete-folder` | `folder` |
+| `put-in-folder` | `item`: a code or interpretation, `folder` (`null` for none), `replaces`: earlier `put-in-folder` changes of this item, or none |
 | `note` | `text`: the optional note given when sharing |
 
 For a source, `pdf` is the SHA-256 of the PDF and `sha256` that of its text. `length` is how
@@ -102,11 +106,12 @@ in whatever people write themselves.
 There is one kind of interpretation. It can say what something means to the people studied, or what
 the researcher thinks is going on.
 
-Its `order` (`first` or `second`) used to tell these apart. Strand no longer uses or shows it, but it is
-still part of version 5, so that projects that have it can be opened: new interpretations get `first`, and an
-order that is there already is left alone. It can go when the format next changes.
+Its `order` (`first` or `second`) used to tell these apart. Its `status` said how people saw it, and
+`add-rival` put two interpretations side by side. Strand no longer uses or shows any of these, apart from
+old changes in the history. They are still part of the format, so that projects that have them can be
+opened: new interpretations get `first` and `considering`, and what is there already is left alone.
 
-Its `status` is one text: `question`, `considering`, `holding` or `rejected`, and on the
+A `status` is one text: `question`, `considering`, `holding` or `rejected`, and on the
 lines below it why. A rejection always has a reason. There is no "proven".
 
 Evidence is a passage whose `bearing` on an interpretation is `supports`, `challenges` or `unsure`.
@@ -121,6 +126,19 @@ arrives, the source is listed without its pages.
 
 `at` is only for showing dates and putting lists in order. It never decides
 anything, so a wrong clock can't lose work.
+
+### Folders
+
+A folder holds codes or interpretations, never both, and no other folders. Anyone can make, rename
+and delete one, and move what is in it. A code underneath another is where that one is, whatever was
+chosen for it before.
+
+Folders only help to find things, so nobody is asked to decide about them. If two people move the
+same thing, or rename the same folder, without seeing each other's change, everyone is shown the one with
+the lowest ID until someone changes it again. If a folder is deleted, what was in it is shown outside any folder.
+Being put in a folder doesn't keep something that was deleted.
+
+Where a private interpretation is stays private with it. The folder itself is shared, with its name.
 
 ## Working out the project
 
@@ -205,7 +223,7 @@ from the folder. Texts are UTF-8, NFC, with `\n` line endings.
 A share file is plain text:
 
 ```
-{"strand":5,"project":"<id>","person":"<id>","device":"<id>","number":7,"previous":"<checksum of number 6>"}
+{"strand":6,"project":"<id>","person":"<id>","device":"<id>","number":7,"previous":"<checksum of number 6>"}
 …one change per line…
 {"changes":12,"sha256":"<checksum of everything above>"}
 ```
@@ -377,5 +395,9 @@ It leaves all of them untouched and says: "This project was made with an earlier
 Strand, which stored it differently. Nothing has been changed. To keep working on it, use
 that earlier version."
 
-Someone with an earlier version can't open or join a project of version 5 either. Their Strand asks
+Version 6 only added folders, so this Strand also reads version 5: its share files, its backups, and
+its projects, which become version 6 when they are opened. A project without folders is worked out exactly
+as before.
+
+Someone with an earlier version can't open or join a project of version 6. Their Strand asks
 them to update.

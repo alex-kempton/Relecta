@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use crate::change::{as_id, is_visible, Change, Field, What};
+use crate::change::{as_id, is_visible, Change, Field, Holds, What};
 use crate::id::Id;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -199,6 +199,18 @@ impl Known {
                 self.changes.get(id).is_some_and(|(c, _)| kind(&c.what) && c.by == change.by)
             })
         };
+        let folder_for = |id: &Id| match what(id) {
+            Some(What::AddFolder { holds, .. }) => Some(*holds),
+            _ => None,
+        };
+        // Likewise for names of folders, and what was put in them.
+        let earlier = || {
+            let Some((of, replaces)) = change.latest_of() else { return true };
+            replaces.iter().all(|id| {
+                let before = self.changes.get(id).map(|(c, _)| c);
+                before.and_then(|c| c.latest_of()).is_some_and(|(other, _)| other == of)
+            })
+        };
         // An edit may only replace versions of that same field.
         let versions = || {
             let Some((of, replaces)) = change.edits() else { return true };
@@ -240,6 +252,15 @@ impl Known {
                 What::AddCoding { source, code, end, .. } => is_code(code) && within(source, *end),
                 What::RemoveCoding { removes } => {
                     own(removes, &|w| matches!(w, What::AddCoding { .. }))
+                }
+                What::AddFolder { .. } => true,
+                What::RenameFolder { folder, .. } => folder_for(folder).is_some() && earlier(),
+                What::DeleteFolder { folder } => folder_for(folder).is_some(),
+                What::PutInFolder { item, folder, .. } => {
+                    let holds = if is_code(item) { Holds::Codes } else { Holds::Interpretations };
+                    (is_code(item) || is_interpretation(item))
+                        && folder.as_ref().is_none_or(|f| folder_for(f) == Some(holds))
+                        && earlier()
                 }
             }
     }

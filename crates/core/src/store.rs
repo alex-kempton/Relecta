@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
-use crate::change::{time_text, FORMAT};
+use crate::change::{time_text, FORMAT, OLDEST};
 use crate::error::{msg, Error, Result};
 use crate::folder::place;
 use crate::id::{random_name, Id};
@@ -83,6 +83,8 @@ impl Store {
             ));
         }
         store.copy_daily()?;
+        // From now on it may hold what the version before doesn't know.
+        store.set("format", &FORMAT.to_string())?;
         Ok(store)
     }
 
@@ -404,7 +406,7 @@ pub(crate) fn unshared(db: &Connection) -> Result<usize> {
 
 pub(crate) fn check_format(db: &Connection) -> Result<()> {
     match setting(db, "format").ok().flatten().and_then(|f| f.parse::<u32>().ok()) {
-        Some(FORMAT) => Ok(()),
+        Some(OLDEST..=FORMAT) => Ok(()),
         Some(newer) if newer > FORMAT => {
             msg("This project was made with a newer version of Strand. Please update.")
         }
@@ -428,7 +430,7 @@ pub fn old_project(root: &Path) -> Option<String> {
     let sql = "SELECT line FROM changes WHERE id = ?1";
     let line: String = db.query_row(sql, [id], |r| r.get(0)).ok()?;
     let format: u32 = setting(&db, "format").ok()??.parse().ok()?;
-    (format < FORMAT).then(|| named(line.as_bytes()))?
+    (format < OLDEST).then(|| named(line.as_bytes()))?
 }
 
 pub(crate) const OLD_PROJECT: &str = "This project was made with an earlier version of Strand, \

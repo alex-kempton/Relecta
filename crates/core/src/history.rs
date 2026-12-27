@@ -44,6 +44,11 @@ pub(crate) fn history(
                 told.names.insert(about, name);
             }
         }
+        match &change.what {
+            What::AddFolder { name, .. } => drop(told.names.insert(id, name.clone())),
+            What::RenameFolder { folder, name, .. } => drop(told.names.insert(*folder, name.clone())),
+            _ => {}
+        }
         let Some(mut message) = message else { continue };
         if item.is_some_and(|item| item != about && !told.is_about(change, item)) {
             continue;
@@ -70,6 +75,7 @@ impl Teller<'_> {
         match &change.what {
             What::AddEvidence { interpretation, .. } => *interpretation == item,
             What::AddRival { interpretations } => interpretations.contains(&item),
+            What::PutInFolder { item: put, .. } => *put == item,
             What::RemoveEvidence { removes } | What::RemoveRival { removes } => {
                 removes.iter().filter_map(|id| self.all.get(id)).any(|c| self.is_about(c, item))
             }
@@ -180,6 +186,17 @@ impl Teller<'_> {
                 ),
                 _ => "Removed a passage from an interpretation".into(),
             },
+            What::AddFolder { name, .. } => format!("Added folder \u{201c}{name}\u{201d}"),
+            What::RenameFolder { folder, name, .. } => {
+                format!("Renamed folder \u{201c}{}\u{201d} to \u{201c}{name}\u{201d}", self.name(folder))
+            }
+            What::DeleteFolder { folder } => format!("Deleted folder \u{201c}{}\u{201d}", self.name(folder)),
+            What::PutInFolder { item, folder: Some(folder), .. } => {
+                format!("Put \u{201c}{}\u{201d} in folder \u{201c}{}\u{201d}", self.name(item), self.name(folder))
+            }
+            What::PutInFolder { item, folder: None, .. } => {
+                format!("Took \u{201c}{}\u{201d} out of its folder", self.name(item))
+            }
         })
     }
 

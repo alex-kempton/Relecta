@@ -19,7 +19,7 @@ mod state;
 mod store;
 mod text;
 
-pub use change::{Bearing, Field, Heads, Observed};
+pub use change::{Bearing, Field, Heads, Holds, Observed};
 pub use error::{Error, Result};
 pub use folder::{Found, Search};
 pub use freeze::normalise;

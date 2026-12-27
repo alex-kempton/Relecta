@@ -19,7 +19,7 @@ use crate::id::{random_name, Id};
 use crate::known::{Known, Verdict};
 use crate::model::*;
 use crate::pdf;
-use crate::state::{find_loop, work_out};
+use crate::state::{find_loop, latest, work_out};
 use crate::store::{check_format, setting, unshared, Store, UsedFile, OLD_PROJECT};
 
 /// Lets the interface tell which of two snapshots is the newer one.
@@ -629,6 +629,58 @@ impl Project {
         (set, replaces)
     }
 
+    // ---- folders -------------------------------------------------------------------------
+
+    pub fn add_folder(&mut self, name: &str, holds: Holds) -> Result<Id> {
+        let name = required(name, "a name for the folder")?;
+        self.act(What::AddFolder { name, holds })
+    }
+
+    pub fn rename_folder(&mut self, id: Id, name: &str) -> Result<()> {
+        let name = required(name, "a name for the folder")?;
+        if self.folder(id)?.name == name {
+            return Ok(());
+        }
+        let replaces = self.latest(id);
+        self.act(What::RenameFolder { folder: id, name, replaces }).map(drop)
+    }
+
+    /// What is in it stays.
+    pub fn delete_folder(&mut self, id: Id) -> Result<()> {
+        self.folder(id)?;
+        self.act(What::DeleteFolder { folder: id }).map(drop)
+    }
+
+    /// Put a code or interpretation in a folder, or in none.
+    pub fn put_in_folder(&mut self, item: Id, folder: Option<Id>) -> Result<()> {
+        let me = self.require_me()?;
+        let (now, holds) = match self.code(item) {
+            Ok(code) => (code.folder, Holds::Codes),
+            Err(_) => (self.interpretation(item)?.folder, Holds::Interpretations),
+        };
+        if folder == now {
+            return Ok(());
+        }
+        if let Some(folder) = folder {
+            if self.folder(folder)?.holds != holds {
+                return msg("That folder is for something else.");
+            }
+        }
+        let replaces = self.latest(item);
+        let private = self.known.is_private(item);
+        self.record(What::PutInFolder { item, folder, replaces }, Some(me), private).map(drop)
+    }
+
+    fn folder(&self, id: Id) -> Result<&Folder> {
+        let folder = self.state.folders.iter().find(|f| f.id == id);
+        folder.ok_or_else(|| Error::Message("That folder no longer exists.".into()))
+    }
+
+    fn latest(&self, id: Id) -> Vec<Id> {
+        let usable: Vec<_> = self.known.usable().collect();
+        latest(&usable).remove(&id).unwrap_or_default()
+    }
+
     // ---- decisions ------------------------------------------------------------------------
 
     /// Settle a disagreement between the versions the user was shown.
@@ -772,7 +824,7 @@ impl Project {
         Ok((recent && typing && same && free && !first).then(|| (id, before.clone())))
     }
 
-    /// Own evidence goes with it. If others added some, it can only be rejected.
+    /// Own evidence goes with it. If others added some, it stays.
     pub fn delete_interpretation(&mut self, id: Id) -> Result<()> {
         let me = self.require_me()?;
         let replaces = self.interpretation(id)?.heads.clone();
@@ -784,7 +836,7 @@ impl Project {
         }
         let evidence: Vec<&Evidence> = self.state.evidence.iter().filter(|e| e.interpretation == id).collect();
         if evidence.iter().any(|e| e.coder != me) {
-            return msg("Others have linked passages to this interpretation, so it can't be deleted. You can reject it.");
+            return msg("Others have linked passages to this interpretation, so it can't be deleted.");
         }
         let mut removes: Vec<Id> = evidence.iter().map(|e| e.id).filter(|e| !self.known.is_private(*e)).collect();
         removes.sort();
@@ -1179,6 +1231,9 @@ impl Project {
                     self.store.db.execute("DELETE FROM private WHERE id = ?1", [id.to_string()])?;
                 } else if change.edits().is_some_and(|(of, _)| shared.contains(&of)) {
                     self.store.set_aside(id)?;
+                } else if change.latest_of().is_some_and(|(of, _)| shared.contains(&of)) {
+                    // Nobody else would know what a later move replaces.
+                    self.store.remove(id)?;
                 }
             }
             Ok(())
@@ -1199,7 +1254,12 @@ impl Project {
             if more || !self.interpretation(old.id).is_ok_and(|now| edit(now) == edit(&old)) {
                 let copy = self.new_interpretation(me.unwrap_or(old.created_by), edit(&old), true)?;
                 copies.insert(old.id, copy[0].id);
+                let item = copy[0].id;
                 made.extend(copy);
+                if let Some(folder) = old.folder {
+                    let what = What::PutInFolder { item, folder: Some(folder), replaces: Vec::new() };
+                    made.push(self.make(what, Some(me.unwrap_or(old.created_by)), true)?);
+                }
             }
         }
         for e in &evidence {

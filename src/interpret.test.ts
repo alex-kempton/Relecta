@@ -1,15 +1,9 @@
 import { expect, test } from "vitest";
 import type { Interpretation } from "./api";
-import { readStatus, titled, writeStatus } from "./interpret";
+import { titled } from "./interpret";
 import { describe as describeTarget, findLinks, writeLink } from "./links";
 
 const A = "1".repeat(64);
-
-test("a status keeps its reason", () => {
-  expect(readStatus(writeStatus("rejected", " Too\nearly "))).toEqual({ status: "rejected", why: "Too\nearly" });
-  expect(writeStatus("holding", " \n")).toBe("holding");
-  expect(readStatus("question")).toEqual({ status: "question", why: "" });
-});
 
 test("the first line is the title, and nothing written is lost", () => {
   expect(titled("  Waiting is a test\n\nThey say so.\nTwice. ")).toEqual({

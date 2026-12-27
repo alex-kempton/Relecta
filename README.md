@@ -6,19 +6,21 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. *Str
   same file.
 - **Write field notes** in Strand. A draft stays on your computer. When you finish it, it
   becomes a PDF that you can code, quote and link like any other source.
-- **Write interpretations**, with the source beside you. They can say what
+- **Write interpretations**, with their passages or the source beside you. They can say what
   something means to the people you study, or what you think is going on.
 - **Keep them close to the text.** Quotes land where you are writing and lead back to their
   place. Gather passages that support an interpretation, challenge it, or that you're unsure about, and
   drag them into the text. Type `[[` to link to anything in the project.
-- **Leave questions open.** Set a rival beside an interpretation, hold it for now, or
-  reject it and say why. Every earlier version stays.
 - **Code** passages with quick labels, and see everything gathered under one.
+- **Keep order with folders** for codes and for interpretations. Drag things into them, or
+  choose a folder on the page of a code or interpretation. Everyone in the project has the same folders.
 - **Share** through a folder that OneDrive or Nextcloud keeps up to date. Press
   "Share" when you are ready; colleagues' work arrives by itself. Everyone's coding is
   kept separately. If two people change the same thing, both versions are kept and
   you decide between them whenever you like.
 - **Keep an interpretation private.** It stays on your computer, and so does its title.
+
+![An interpretation with its passages to the right, and folders in the list](docs/folders.png)
 
 ![A source and an interpretation side by side, with what people make of a passage below it](docs/interpreting.png)
 
@@ -31,7 +33,8 @@ Status: early prototype. Don't rely on it as the only copy of real data.
 **What stays on your computer**
 
 - Unfinished field notes.
-- Interpretations marked private. Where a shared one links to it, colleagues see "private interpretation".
+- Interpretations marked private, and which folder they are in. Where a shared one links to it,
+  colleagues see "private interpretation". The folders themselves are shared, with their names.
 - Everything you do until you press Share, and all of it if you never do.
 
 Strand contacts no server and has no accounts. It only writes to the folder you choose.
@@ -101,6 +104,9 @@ Memos, annotations, explanations and puzzles have become interpretations and fie
 projects are stored differently. This version can't open earlier projects, and never changes them. To
 keep working on one, use Strand from commit `079d644`, from `6f8ab0c` if its sources were
 texts, or from `9f1cf26` if it was still a git repository.
+
+Projects from just before there were folders open as usual. After that, only this version or a newer
+one can open them.
 
 Everyone who shares a project should use the same version.
 

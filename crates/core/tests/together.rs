@@ -476,7 +476,7 @@ fn random_work(seed: u64) -> usize {
             random_thinking(p, source, i, &mut dice);
             continue;
         }
-        match (dice.roll(14), code, idea) {
+        match (dice.roll(17), code, idea) {
             (0, ..) => drop(p.project.add_code(["A", "B"][dice.roll(2)], RED, other).unwrap()),
             (1, Some(c), _) => p.define(c, &format!("{}", dice.roll(3))),
             (2, Some(c), _) => {
@@ -516,6 +516,19 @@ fn random_work(seed: u64) -> usize {
             (13, _, Some(i)) if p.idea(i).kept.is_some() => p.project.keep(i).unwrap(),
             (10, Some(c), _) if p.code(c).kept.is_some() => p.project.keep(c).unwrap(),
             (10 | 11, ..) => drop(p.project.share("").unwrap()),
+            (14 | 15, ..) => {
+                let codes = dice.roll(2) == 0;
+                let holds = if codes { Holds::Codes } else { Holds::Interpretations };
+                let there: Vec<Id> = p.state().folders.iter().filter(|f| f.holds == holds).map(|f| f.id).collect();
+                let into = pick(there.len() + 1, &mut dice).and_then(|i| there.get(i).copied());
+                match (dice.roll(6), into, if codes { code } else { idea }) {
+                    (0, ..) => drop(p.project.add_folder(["F", "G"][dice.roll(2)], holds).unwrap()),
+                    (1, Some(f), _) => p.project.rename_folder(f, ["F", "G", "H"][dice.roll(3)]).unwrap(),
+                    (2, Some(f), _) if dice.roll(3) == 0 => p.project.delete_folder(f).unwrap(),
+                    (_, _, Some(item)) => p.project.put_in_folder(item, into).unwrap(),
+                    _ => {}
+                }
+            }
             _ => {
                 // Some of the files from someone else's copy arrive here.
                 for (name, bytes) in list(&folders[dice.roll(3)]) {
@@ -623,6 +636,79 @@ fn the_rules_have_not_changed() {
     let undecided = |f| state.decisions.iter().any(|d| d.field == f);
     assert!(undecided(Field::Status) && undecided(Field::Text) && !undecided(Field::Title));
     assert_eq!(project.snapshot().unwrap().fingerprint, expected);
+}
+
+// ---- folders -------------------------------------------------------------------
+
+#[test]
+fn folders_are_shared_and_never_lose_what_is_in_them() {
+    let mut t = team();
+    let code = t.ana.project.add_code("Trust", RED, None).unwrap();
+    let idea = t.ana.think("Waiting is a test", "", false);
+    let one = t.ana.project.add_folder(" Feelings ", Holds::Codes).unwrap();
+    let two = t.ana.project.add_folder("Places", Holds::Codes).unwrap();
+    let ideas = t.ana.project.add_folder("Later", Holds::Interpretations).unwrap();
+    t.ana.project.put_in_folder(code, Some(one)).unwrap();
+    t.ana.project.put_in_folder(idea, Some(ideas)).unwrap();
+    assert!(t.ana.project.put_in_folder(code, Some(ideas)).is_err());
+    assert!(t.ana.project.add_folder("  ", Holds::Codes).is_err());
+    t.settle();
+    assert_eq!((t.ben.code(code).folder, t.ben.idea(idea).folder), (Some(one), Some(ideas)));
+
+    // Moved and renamed by two people at once: everyone sees the same, until someone moves it again.
+    t.ana.project.put_in_folder(code, None).unwrap();
+    t.ben.project.put_in_folder(code, Some(two)).unwrap();
+    t.ana.project.rename_folder(one, "Emotions").unwrap();
+    t.ben.project.rename_folder(one, "Moods").unwrap();
+    t.settle();
+    assert!(t.cy.state().decisions.is_empty());
+    t.cy.project.put_in_folder(code, Some(one)).unwrap();
+    t.cy.project.rename_folder(one, "Affect").unwrap();
+    t.settle();
+    assert_eq!(t.ana.code(code).folder, Some(one));
+    assert!(t.ana.state().folders.iter().any(|f| f.id == one && f.name == "Affect"));
+
+    // Something put in a folder that is deleted meanwhile stays.
+    t.ana.project.delete_folder(two).unwrap();
+    t.ben.project.put_in_folder(code, Some(two)).unwrap();
+    t.settle();
+    assert_eq!((t.cy.code(code).folder, t.cy.state().folders.len()), (None, 2));
+    // Being in a folder keeps nothing that was deleted.
+    t.ana.project.delete_code(code).unwrap();
+    t.ben.project.put_in_folder(code, Some(one)).unwrap();
+    t.settle();
+    assert!(t.cy.state().codes.is_empty());
+
+    let told = t.ana.project.history(Some(idea), 9).unwrap();
+    assert_eq!(told[0].message, "Put \u{201c}Waiting is a test\u{201d} in folder \u{201c}Later\u{201d}");
+}
+
+#[test]
+fn where_something_private_is_stays_here() {
+    let mut t = team();
+    let idea = t.ana.think("Hush", "", true);
+    let folder = t.ana.project.add_folder("Later", Holds::Interpretations).unwrap();
+    t.ana.project.put_in_folder(idea, Some(folder)).unwrap();
+    t.settle();
+    assert!(list(&t.ben.folder).values().all(|b| !String::from_utf8_lossy(b).contains("put-in-folder")));
+    t.ana.project.set_private(idea, false).unwrap();
+    assert_eq!(t.ana.idea(idea).folder, Some(folder));
+    t.settle();
+    assert_eq!(t.ben.idea(idea).folder, Some(folder));
+}
+
+#[test]
+fn a_project_from_version_5_goes_on_in_this_one() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let root = dir.path().join("p");
+    drop(Project::create(&root, "Study", "Ana").unwrap());
+    let db = rusqlite::Connection::open(root.join("project.db")).unwrap();
+    db.execute("UPDATE settings SET value = '5' WHERE name = 'format'", []).unwrap();
+    assert!(strand_core::old_project(&root).is_none());
+    assert_eq!(Project::glance(&root).unwrap().name, "Study");
+    drop(Project::open(&root).unwrap());
+    let format: String = db.query_row("SELECT value FROM settings WHERE name = 'format'", [], |r| r.get(0)).unwrap();
+    assert_eq!(format, "6");
 }
 
 // ---- interpretations -----------------------------------------------------------

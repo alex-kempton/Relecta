@@ -3,6 +3,7 @@ import { HistoryList, type Run } from "./App";
 import { api, type Code, type CodeEdit, type Coding, type HistoryEntry, type Snapshot } from "./api";
 import { flatten } from "./CodeTree";
 import { DecisionCard, KeptCard } from "./Decisions";
+import { FolderChoice } from "./Folders";
 import { mentionedIn } from "./links";
 import { MentionedIn } from "./MentionedIn";
 
@@ -140,6 +141,7 @@ export function CodeView(props: {
           )}
         </div>
       </form>
+      {code.parent === null && <FolderChoice item={code} holds="codes" snap={snap} run={run} onSnap={props.onSnap} />}
       {history && <HistoryList entries={history} />}
       <MentionedIn by={mentionedIn(snap.interpretations, "code", code.id)} onOpen={props.onOpenInterpretation} />
 
