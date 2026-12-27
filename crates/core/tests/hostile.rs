@@ -401,6 +401,77 @@ fn an_interpretation_can_be_made_private_until_it_is_shared() {
     assert!(leaks(&t, "Hush").is_empty() && leaks(&t, "Mumble").is_empty() && leaks(&t, &m.to_string()).is_empty());
 }
 
+#[test]
+fn what_is_deleted_before_sharing_is_never_shared() {
+    let mut t = team();
+    let m = t.ana.think("Hush", "Mumble", true);
+    t.ana.write(m, "Mumble more");
+    t.ana.project.set_private(m, false).unwrap();
+    let folder = t.ana.project.add_folder("Quiet", Holds::Interpretations).unwrap();
+    t.ana.project.put_in_folder(m, Some(folder)).unwrap();
+    let open = t.ana.think("Open", "", false);
+    t.ana.project.add_rival(open, m).unwrap();
+    let add = |t: &mut Team, i, why| {
+        t.ana.project.add_evidence(i, t.source, 0, 1, "I", Bearing::Supports, why).unwrap()
+    };
+    add(&mut t, m, "Mutter");
+    let unlinked = add(&mut t, open, "Regret");
+    t.ana.project.remove_evidence(unlinked).unwrap();
+    let c = t.ana.project.add_code("Slip", RED, None).unwrap();
+    t.ana.define(c, "Oops");
+    let coding = t.ana.project.add_coding(t.source, c, 0, 1, "I").unwrap();
+    t.ana.project.remove_coding(coding).unwrap();
+    t.ana.project.delete_code(c).unwrap();
+    // As if the project was opened again meanwhile: it is in the daily copy too.
+    let root = t.dir.path().join("Ana");
+    let holds = |word: &str| {
+        let copies = fs::read_dir(root.join("copies")).unwrap().flatten().map(|e| e.path());
+        copies.chain([root.join("project.db")]).any(|p| {
+            fs::read(p).unwrap().windows(word.len()).any(|w| w == word.as_bytes())
+        })
+    };
+    let other = t.dir.path().join("other");
+    drop(std::mem::replace(&mut t.ana.project, Project::create(&other, "O", "O").unwrap()));
+    t.ana.project = Project::open(&root).unwrap();
+    assert!(holds("Mumble") && holds("Mutter"));
+
+    t.ana.project.delete_interpretation(m).unwrap();
+    for word in ["Hush", "Mumble", "Mutter"] {
+        assert!(!holds(word), "{word} is still on this computer");
+    }
+    let state = t.ana.state().clone();
+    drop(std::mem::replace(&mut t.ana.project, Project::create(&t.dir.path().join("another"), "O", "O").unwrap()));
+    t.ana.project = Project::open(&root).unwrap();
+    assert_eq!(*t.ana.state(), state);
+    t.settle();
+    for word in ["Hush", "Mumble", "Mutter", "Regret", "Slip", "Oops", &m.to_string()] {
+        assert_eq!(leaks(&t, word), Vec::<String>::new(), "{word}");
+    }
+    assert_eq!(t.ben.state().interpretations.len(), 1);
+
+    // A deleted field note doesn't stay in the copies either.
+    let n = t.ana.project.add_note(&note("Visit", "Whispered")).unwrap();
+    drop(std::mem::replace(&mut t.ana.project, Project::create(&t.dir.path().join("third"), "O", "O").unwrap()));
+    fs::remove_dir_all(root.join("copies")).unwrap();
+    t.ana.project = Project::open(&root).unwrap();
+    assert!(holds("Whispered"));
+    t.ana.project.delete_note(&n).unwrap();
+    assert!(!holds("Whispered"));
+}
+
+#[test]
+fn deleting_a_code_does_not_undo_what_happened_to_others() {
+    let mut t = team();
+    let a = t.ana.project.add_code("A", RED, None).unwrap();
+    let b = t.ana.project.add_code("B", RED, Some(a)).unwrap();
+    t.ana.edit(b, |c| c.parent = None);
+    t.ana.define(b, "Careful words");
+    t.ana.project.delete_code(a).unwrap();
+    assert_eq!((t.ana.code(b).parent, t.ana.code(b).definition.as_str()), (None, "Careful words"));
+    t.settle();
+    assert_eq!(t.ben.state().codes.len(), 1);
+}
+
 /// Its ID is known from a link, but that gives no hold on it.
 #[test]
 fn something_private_cannot_be_edited_from_outside() {

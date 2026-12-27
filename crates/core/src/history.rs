@@ -10,7 +10,7 @@ use crate::known::Known;
 use crate::model::HistoryEntry;
 
 /// Newest first. With `item`, only what happened to that item itself, evidence included.
-/// `earlier` are versions of interpretations from before they were shared.
+/// `earlier` are versions of interpretations that only this computer has.
 pub(crate) fn history(
     known: &Known,
     earlier: &[(Id, Change)],
@@ -53,11 +53,18 @@ pub(crate) fn history(
         if item.is_some_and(|item| item != about && !told.is_about(change, item)) {
             continue;
         }
-        if known.is_private(id) || !shared.contains(&id) {
+        if known.is_private(id) {
             message.push_str(" (private)");
+        } else if !shared.contains(&id) {
+            message.push_str(" (only on this computer)");
         }
+        let text = match change.what {
+            What::EditInterpretation { .. } if item == Some(about) => change.value(Field::Text),
+            _ => None,
+        };
+        let text = text.and_then(|t| t.as_str().map(str::to_string));
         let author = told.person(change.by.unwrap_or(id));
-        entries.push(HistoryEntry { author, message, at: change.at.clone() });
+        entries.push(HistoryEntry { author, message, at: change.at.clone(), text });
     }
     entries.reverse();
     entries.truncate(limit);

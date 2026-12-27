@@ -213,4 +213,7 @@ pub struct HistoryEntry {
     pub author: String,
     pub message: String,
     pub at: String,
+    /// In the history of an interpretation: what its text became.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }

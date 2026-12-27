@@ -76,6 +76,12 @@ pub struct CodeEdit {
     pub parent: Option<Id>,
 }
 
+/// A change that a new one takes the place of. If `keep`, it goes into this computer's history.
+struct Superseded {
+    id: Id,
+    keep: bool,
+}
+
 /// See `Interpretation`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct InterpretationEdit {
@@ -90,7 +96,7 @@ pub struct InterpretationEdit {
 pub struct Glance {
     pub name: String,
     pub unshared: usize,
-    /// Private interpretations and unfinished field notes.
+    /// Private interpretations, unfinished field notes, and whether anything typed wasn't added yet.
     pub private: usize,
     pub has_folder: bool,
 }
@@ -164,7 +170,8 @@ impl Project {
             _ => return msg("That isn't a Strand project."),
         };
         let private = "SELECT (SELECT count(*) FROM private WHERE old = 0 AND line LIKE '{\"change\":\"add-interpretation\"%')
-            + (SELECT count(*) FROM notes WHERE source IS NULL)";
+            + (SELECT count(*) FROM notes WHERE source IS NULL)
+            + (SELECT count(*) FROM settings WHERE name = 'typed')";
         Ok(Glance {
             name,
             unshared: unshared(&db)?,
@@ -282,10 +289,23 @@ impl Project {
 
     /// Newest first. With `item`, only what happened to that item itself.
     pub fn history(&self, item: Option<Id>, limit: usize) -> Result<Vec<HistoryEntry>> {
+        Ok(history(&self.known, &self.set_aside()?, item, limit))
+    }
+
+    /// Earlier versions that are only in this computer's history.
+    fn set_aside(&self) -> Result<Vec<(Id, Change)>> {
         let old = self.store.private(true)?;
-        let old: Vec<(Id, Change)> =
-            old.iter().filter_map(|s| Some((s.id, Change::parse(&s.line)?))).collect();
-        Ok(history(&self.known, &old, item, limit))
+        Ok(old.iter().filter_map(|s| Some((s.id, Change::parse(&s.line)?))).collect())
+    }
+
+    /// What was typed in the interface but not added or saved yet, as the interface
+    /// wrote it down. Only on this computer.
+    pub fn typed(&self) -> Result<Option<String>> {
+        self.store.get(TYPED)
+    }
+
+    pub fn keep_typed(&self, typed: Option<&str>) -> Result<()> {
+        typed.map_or_else(|| self.store.unset(TYPED), |typed| self.store.set(TYPED, typed))
     }
 
     // ---- who am I --------------------------------------------------------------
@@ -326,7 +346,7 @@ impl Project {
     }
 
     /// Save changes together. They go through the same checks as a colleague's.
-    fn save(&mut self, made: Vec<Made>, instead_of: Option<Id>) -> Result<()> {
+    fn save(&mut self, made: Vec<Made>, instead_of: Option<Superseded>) -> Result<()> {
         for m in &made {
             self.known.add(m.id, m.change.clone(), m.private);
         }
@@ -334,7 +354,12 @@ impl Project {
         let saved = if sound {
             self.store.at_once(|| {
                 made.iter().try_for_each(|m| self.store.add(m.id, &m.line, m.private))?;
-                instead_of.map_or(Ok(()), |old| self.store.remove(old))
+                let Some(old) = &instead_of else { return Ok(()) };
+                if old.keep {
+                    self.move_to(old.id, true)?;
+                    return self.store.set_aside(old.id);
+                }
+                self.store.remove(old.id)
             })
         } else {
             msg("That can't be saved. It may be too long, or refer to something that is gone.")
@@ -344,7 +369,7 @@ impl Project {
             return saved;
         }
         if let Some(old) = instead_of {
-            self.known.forget(old);
+            self.known.forget(old.id);
         }
         self.refresh()
     }
@@ -354,6 +379,15 @@ impl Project {
         let id = made.id;
         self.save(vec![made], None)?;
         Ok(id)
+    }
+
+    /// Remove changes that nobody else can have, and all that builds on them, as if they
+    /// were never made. Otherwise what was deleted would still be shared later.
+    fn erase(&mut self, ids: &[Id]) -> Result<()> {
+        let gone = self.about(ids);
+        self.store.at_once(|| gone.iter().try_for_each(|id| self.store.remove(*id)))?;
+        gone.into_iter().rev().for_each(|id| self.known.forget(id));
+        self.refresh()
     }
 
     fn act(&mut self, what: What) -> Result<Id> {
@@ -479,7 +513,7 @@ impl Project {
 
     pub fn delete_note(&mut self, id: &str) -> Result<()> {
         self.store.db.execute("DELETE FROM notes WHERE id = ?1 AND source IS NULL", [id])?;
-        Ok(())
+        self.store.renew_copies()
     }
 
     /// Make a field note into a PDF, which is a source like any other from then on.
@@ -583,6 +617,16 @@ impl Project {
             return msg("Move or delete the codes underneath it first.");
         }
         let replaces = code.heads.clone();
+        if !self.store.was_sent(id)? {
+            // Unless another code was ever placed underneath: that one's history needs this one.
+            let own = |other: &Id| match self.known.get(*other) {
+                Some(Change { what: What::AddCode { .. }, .. }) => *other == id,
+                change => change.and_then(Change::edits).is_none_or(|(of, _)| of == id),
+            };
+            if self.about(&[id]).iter().all(own) {
+                return self.erase(&[id]);
+            }
+        }
         self.act(What::DeleteCode { code: id, replaces }).map(drop)
     }
 
@@ -757,7 +801,10 @@ impl Project {
         heads: &Heads,
     ) -> Result<Heads> {
         let me = self.require_me()?;
-        self.interpretation(id)?;
+        // Someone may still be typing when a colleague's deletion arrives. Then it stays.
+        if !self.deleted_elsewhere(id) {
+            self.interpretation(id)?;
+        }
         let title = required(&edit.title, "a first line")?;
         let text = full_text(&edit.text);
         let status = remark(&edit.status)?;
@@ -789,14 +836,20 @@ impl Project {
         let mut replaces = self.heads_for(id, &set, heads)?;
         // Saving happens while typing; one spell of writing is one change.
         let previous = self.same_spell(id, &set, &replaces)?;
-        if let Some((_, old)) = &previous {
-            replaces = old.clone();
+        let mut superseded = None;
+        if let Some((old, before)) = previous {
+            // What someone wrote and then took out can still be read, on this computer only.
+            let was = self.known.value(old, Field::Text);
+            let text = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or_default().to_string();
+            let keep = loses_much(&text(was.as_ref()), &text(set.get(&Field::Text)));
+            superseded = Some(Superseded { id: old, keep });
+            replaces = before;
         }
         let changed: Vec<Field> = set.keys().copied().collect();
         let new = self.make(What::EditInterpretation { interpretation: id, set, replaces }, Some(me), private)?;
         let new_id = new.id;
-        let old = previous.map(|(old, _)| old);
-        self.save(vec![new], old)?;
+        let old = superseded.as_ref().map(|s| s.id);
+        self.save(vec![new], superseded)?;
         if let Some(old) = old {
             self.swapped.insert(old, new_id);
         }
@@ -825,20 +878,37 @@ impl Project {
     }
 
     /// Own evidence goes with it. If others added some, it stays.
+    fn deleted_elsewhere(&self, id: Id) -> bool {
+        self.known.usable().any(|(_, c)| {
+            matches!(&c.what, What::DeleteInterpretation { interpretation, .. } if *interpretation == id)
+                && c.on != self.device
+        })
+    }
+
     pub fn delete_interpretation(&mut self, id: Id) -> Result<()> {
         let me = self.require_me()?;
         let replaces = self.interpretation(id)?.heads.clone();
-        if self.known.is_private(id) {
+        if !self.store.was_sent(id)? {
             // Nobody else has it, so nothing needs to know that it is gone.
-            let gone = self.about(id);
-            self.store.at_once(|| gone.into_iter().try_for_each(|id| self.store.remove(id)))?;
-            return self.reload();
+            let earlier: Vec<Id> = self
+                .set_aside()?
+                .into_iter()
+                .filter(|(_, c)| c.edits().map(|e| e.0).or(c.latest_of().map(|l| l.0)) == Some(id))
+                .map(|(id, _)| id)
+                .collect();
+            self.store.at_once(|| earlier.into_iter().try_for_each(|id| self.store.remove(id)))?;
+            self.erase(&[id])?;
+            return self.store.renew_copies();
         }
         let evidence: Vec<&Evidence> = self.state.evidence.iter().filter(|e| e.interpretation == id).collect();
         if evidence.iter().any(|e| e.coder != me) {
             return msg("Others have linked passages to this interpretation, so it can't be deleted.");
         }
-        let mut removes: Vec<Id> = evidence.iter().map(|e| e.id).filter(|e| !self.known.is_private(*e)).collect();
+        let (mut removes, mut unsent) = (Vec::new(), Vec::new());
+        for id in evidence.iter().map(|e| e.id) {
+            if self.store.was_sent(id)? { &mut removes } else { &mut unsent }.push(id);
+        }
+        self.erase(&unsent)?;
         removes.sort();
         let mut made = Vec::new();
         if !removes.is_empty() {
@@ -856,7 +926,7 @@ impl Project {
         if self.known.is_private(id) == private {
             return Ok(());
         }
-        let about = self.about(id);
+        let about = self.about(&[id]);
         if private {
             if self.store.was_sent(id)? {
                 return msg("This interpretation has been shared, so it can't be made private again.");
@@ -897,11 +967,11 @@ impl Project {
     }
 
     /// Something and all that mentions it, in order.
-    fn about(&self, id: Id) -> Vec<Id> {
-        let mut found = HashSet::from([id]);
+    fn about(&self, ids: &[Id]) -> Vec<Id> {
+        let mut found: HashSet<Id> = ids.iter().copied().collect();
         let mut about = Vec::new();
         for (other, change) in self.known.usable() {
-            if other == id || change.mentions().iter().any(|m| found.contains(m)) {
+            if found.contains(&other) || change.mentions().iter().any(|m| found.contains(m)) {
                 found.insert(other);
                 about.push(other);
             }
@@ -999,12 +1069,14 @@ impl Project {
         self.withdraw(removes, |removes| What::RemoveRival { removes })
     }
 
-    /// Take back one's own changes. Of private ones nothing remains.
+    /// Take back one's own changes. Of what was never shared nothing remains.
     fn withdraw(&mut self, ids: Vec<Id>, what: fn(Vec<Id>) -> What) -> Result<()> {
-        let (private, mut shared): (Vec<Id>, Vec<Id>) = ids.into_iter().partition(|id| self.known.is_private(*id));
-        if !private.is_empty() {
-            self.store.at_once(|| private.into_iter().try_for_each(|id| self.store.remove(id)))?;
-            self.reload()?;
+        let (mut shared, mut unsent) = (Vec::new(), Vec::new());
+        for id in ids {
+            if self.store.was_sent(id)? { &mut shared } else { &mut unsent }.push(id);
+        }
+        if !unsent.is_empty() {
+            self.erase(&unsent)?;
         }
         if shared.is_empty() {
             return Ok(());
@@ -1563,7 +1635,7 @@ impl Project {
         let restored = (|| {
             let store = Store::create(root)?;
             store.at_once(|| {
-                for name in ["project", "me"] {
+                for name in ["project", "me", TYPED] {
                     if let Some(value) = setting(&from, name)? {
                         store.set(name, &value)?;
                     }
@@ -1617,6 +1689,20 @@ impl Project {
         }
         restored
     }
+}
+
+/// The setting that holds what was typed but not added yet.
+const TYPED: &str = "typed";
+
+/// So many characters gone at once are worth keeping.
+const MUCH: usize = 40;
+
+/// Whether a good part of `old` is no longer in `new`.
+fn loses_much(old: &str, new: &str) -> bool {
+    let (old, new): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
+    old.len() - start - end >= MUCH
 }
 
 fn rivals(one: Id, other: Id) -> What {

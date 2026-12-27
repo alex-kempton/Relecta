@@ -312,6 +312,71 @@ fn one_spell_of_writing_is_one_change() {
 }
 
 #[test]
+fn a_text_that_was_overwritten_can_still_be_read_here() {
+    let mut t = team();
+    let m = t.ana.think("Ideas", "start", false);
+    let long = "A long afternoon of writing, about trust.";
+    t.ana.write(m, &format!("start\n\n{long}"));
+    t.ana.write(m, &format!("start\n\n{long} And more"));
+    t.ana.write(m, "start");
+    t.ana.write(m, "start again");
+    let told = t.ana.project.history(Some(m), 9).unwrap();
+    let texts: Vec<&str> = told.iter().filter_map(|h| h.text.as_deref()).collect();
+    assert_eq!(texts, ["start again\n", &format!("start\n\n{long} And more\n"), "start\n"]);
+    assert!(told[1].message.ends_with("(only on this computer)"));
+    // The history of the whole project stays light.
+    assert!(t.ana.project.history(None, 9).unwrap().iter().all(|h| h.text.is_none()));
+    // Colleagues get what they got before: one change for one spell of writing.
+    t.settle();
+    let told = t.ben.project.history(Some(m), 9).unwrap();
+    assert_eq!(told.len(), 2);
+    assert!(!told.iter().any(|h| h.text.as_ref().is_some_and(|x| x.contains("afternoon"))));
+}
+
+#[test]
+fn what_is_typed_while_a_deletion_arrives_is_kept() {
+    let mut t = team();
+    let m = t.ana.think("Ideas", "one", false);
+    t.settle();
+    let open = t.ben.idea(m);
+    t.ana.project.delete_interpretation(m).unwrap();
+    t.settle();
+    assert!(t.ben.state().interpretations.is_empty());
+    t.ben.write_from(&open, "one, and what Ben was typing");
+    t.settle();
+    let kept = t.ana.idea(m);
+    assert_eq!((kept.title.as_str(), kept.text.as_str()), ("Ideas", "one, and what Ben was typing\n"));
+    assert!(kept.kept.is_some());
+    // One's own deletion isn't undone by saving late.
+    t.ben.project.delete_interpretation(m).unwrap();
+    t.settle();
+    let mine = t.ben.think("Mine", "x", false);
+    let open = t.ben.idea(mine);
+    t.ben.share();
+    t.ben.project.delete_interpretation(mine).unwrap();
+    let late = InterpretationEdit { text: "y".into(), ..as_shown(&open) };
+    assert!(t.ben.project.update_interpretation(mine, late, &as_shown(&open), &open.heads).is_err());
+}
+
+#[test]
+fn what_was_typed_but_not_added_survives() {
+    let mut t = team();
+    t.ana.project.keep_typed(Some("{\"new\":\"Hush\"}")).unwrap();
+    let backup = t.dir.path().join("a.strandbackup");
+    t.ana.project.back_up(&backup).unwrap();
+    t.settle();
+    assert!(!list(&t.ana.folder).values().any(|b| b.windows(4).any(|w| w == b"Hush")));
+    let root = t.dir.path().join("restored");
+    let again = Project::restore(&backup, &root).unwrap();
+    assert_eq!(again.typed().unwrap().as_deref(), Some("{\"new\":\"Hush\"}"));
+    drop(again);
+    assert_eq!(Project::glance(&root).unwrap().private, 1);
+    let again = Project::open(&root).unwrap();
+    again.keep_typed(None).unwrap();
+    assert_eq!(again.typed().unwrap(), None);
+}
+
+#[test]
 fn one_person_on_two_computers() {
     let mut t = team();
     let c = t.ana.project.add_code("Trust", RED, None).unwrap();

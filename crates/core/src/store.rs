@@ -17,7 +17,7 @@ const PDFS: &str = "pdfs";
 const KEEP_COPIES: usize = 5;
 
 /// `changes` is what may leave this computer; `private` never does. `old` marks
-/// earlier versions of an interpretation that was private until it was shared.
+/// earlier versions that only this computer's history has.
 /// `notes` holds field notes that are being written, and `source` what a finished one became.
 const TABLES: &str = "
     CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
@@ -115,7 +115,7 @@ impl Store {
         Ok(())
     }
 
-    /// The daily copies would otherwise keep a source that was taken back.
+    /// The daily copies would otherwise keep what was removed for good.
     pub fn renew_copies(&self) -> Result<()> {
         let dir = self.root.join(COPIES);
         if dir.exists() {

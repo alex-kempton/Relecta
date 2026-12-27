@@ -426,6 +426,17 @@ fn history(app: Shared, item: Option<Id>) -> Reply<Vec<HistoryEntry>> {
     Ok(lock(&app).project()?.history(item, 300)?)
 }
 
+/// What was typed but not added yet, when the project was last open.
+#[tauri::command(async)]
+fn typed(app: Shared) -> Reply<Option<String>> {
+    Ok(lock(&app).project()?.typed()?)
+}
+
+#[tauri::command(async)]
+fn keep_typed(app: Shared, typed: Option<String>) -> Reply<()> {
+    Ok(lock(&app).project()?.keep_typed(typed.as_deref())?)
+}
+
 #[tauri::command(async)]
 fn connect(app: Shared, folder: String) -> Reply<Snapshot> {
     if !can_share() {
@@ -533,6 +544,8 @@ pub fn run() {
             finish_note,
             reopen_note,
             history,
+            typed,
+            keep_typed,
             connect,
             share,
             share_again,

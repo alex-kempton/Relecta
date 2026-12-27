@@ -164,7 +164,7 @@ are the current versions, and both are shown. If they decide the same, it's sett
 | Both changed the same field differently | Decision waiting |
 | Both edited different paragraphs of an interpretation | Combined |
 | Both edited the same paragraph of an interpretation | Decision waiting; keeping both is one of the choices |
-| Deleted by one, changed by the other | Kept |
+| Deleted by one, changed by the other, also if that is saved after the deletion arrived | Kept |
 | Code deleted by one, used or given sub-codes by the other | Kept for as long as that is so |
 | Interpretation deleted by one, given evidence by the other | Kept for as long as that is so |
 | Two codes moved underneath each other | The one with the lowest ID is shown at the top level |
@@ -315,7 +315,12 @@ lock                       makes sure that only one window uses the project
 - `project.db` is an SQLite database. Each action is safely on disk before Strand
   shows it as saved. Only you can open the folder, and only one window can use it.
 - Colleagues' changes are copied into it. Work continues without the shared folder.
-- Unshared edits of a text made within ten minutes are saved as one change.
+- Unshared edits of a text made within ten minutes are saved as one change. If one takes out 40
+  characters or more, what it was before stays in the history on this computer only.
+- What was typed but not added or saved yet is kept in the settings, and in backups. It is never shared.
+- What is deleted or unlinked before it was ever shared is removed, with everything about it, instead
+  of being shared as deleted. After deleting an interpretation or field note, the daily copies are renewed too.
+  Only a code that others were once placed under is still marked as deleted.
 - **Back up…** saves one file with everything, including PDFs, unshared changes,
   private interpretations and drafts. Strand refuses to save a backup in the shared folder.
 - The daily copies help against damage, not against a lost computer.
