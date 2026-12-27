@@ -18,6 +18,9 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. *Str
   "Share" when you are ready; colleagues' work arrives by itself. Everyone's coding is
   kept separately. If two people change the same thing, both versions are kept and
   you decide between them whenever you like.
+- **Search** all sources, field notes, interpretations and codes at once, and go straight to the
+  words. This happens on your computer.
+- **Export to Word**: the interpretations you choose, with the passages behind them, and your codes.
 - **Go back to earlier versions** of an interpretation, to see how your understanding changed or
   to go on from there. Once you share it, colleagues can read its earlier versions too.
 - **Keep an interpretation private.** It stays on your computer, and so does its title.
@@ -67,6 +70,10 @@ Strand contacts no server and has no accounts. It only writes to the folder you 
   save everything in one file. That file holds your private texts too, and can be read by
   anyone who has it.
 
+- *Export…* makes a Word document of the interpretations you choose, and of your codes, with quotes
+  and where they come from. Private ones are only in it if you tick them. Word documents aren't
+  protected, so keep them where your data agreements allow.
+
 If you find a security problem, please report it privately through the
 repository's *Security* tab rather than in a public issue.
 
@@ -98,7 +105,7 @@ npm run tauri ios dev                                       # then choose an iPa
 your Apple account under *Signing & Capabilities* in Xcode, and press Run.
 
 Sharing doesn't work on iPad yet: you can do everything else there, on your own.
-Backups appear in the Files app under *On My iPad*, *Strand*. Projects are included in
+Backups and Word documents appear in the Files app under *On My iPad*, *Strand*. Projects are included in
 the iPad's backups, such as iCloud Backup, unless you turn that off for Strand in Settings.
 
 ## Projects from an earlier version

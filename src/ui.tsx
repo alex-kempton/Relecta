@@ -22,30 +22,38 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
 }
 
 const BACKUPS = [{ name: "Strand backup", extensions: ["strandbackup"] }];
+const DOCUMENTS = [{ name: "Word document", extensions: ["docx"] }];
+/** A name that every system allows for a file. */
+const fileName = (name: string) => name.replace(/[^\p{L}\p{N}\p{M} ._-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
+async function choosePlace(choose: "folder" | "backup" | { newBackup: string } | { newDocument: string }) {
+  if (choose === "folder") return open({ directory: true });
+  if (choose === "backup") return open({ filters: BACKUPS });
+  if ("newBackup" in choose) return save({ defaultPath: `${choose.newBackup}.strandbackup`, filters: BACKUPS });
+  return save({ defaultPath: `${fileName(choose.newDocument) || "Strand"}.docx`, filters: DOCUMENTS });
+}
 
 /** A place on this computer, typed or chosen. */
 export function PathField(props: {
   id: string;
   label: string;
   hint?: string;
-  choose: "folder" | "backup" | { newBackup: string };
+  choose: Parameters<typeof choosePlace>[0];
   value: string;
-  onChange: (path: string) => void;
+  /** `chosen` is for a path from the dialog, which asks before replacing a file. */
+  onChange: (path: string, chosen: boolean) => void;
 }) {
   const { choose } = props;
   return (
     <label className="field">
       {props.label}
       <span className="row">
-        <input id={props.id} value={props.value} onChange={(e) => props.onChange(e.target.value)} required />
+        <input id={props.id} value={props.value} onChange={(e) => props.onChange(e.target.value, false)} required />
         <button
           type="button"
           onClick={async () => {
-            const path =
-              typeof choose === "object"
-                ? await save({ defaultPath: `${choose.newBackup}.strandbackup`, filters: BACKUPS })
-                : await open(choose === "folder" ? { directory: true } : { filters: BACKUPS });
-            if (typeof path === "string") props.onChange(path);
+            const path = await choosePlace(choose);
+            if (typeof path === "string") props.onChange(path, true);
           }}
         >
           Browse…

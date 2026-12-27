@@ -28,7 +28,7 @@ export function Importer(props: {
     if (!new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")) {
       throw new Error("Strand only takes PDFs. Save this file as a PDF first, then add that.");
     }
-    await api.holdPdf(bytes);
+    await api.holdFile(bytes);
     return bytes;
   }, [file]);
 

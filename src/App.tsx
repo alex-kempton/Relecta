@@ -8,9 +8,12 @@ import { Waiting, waiting } from "./Decisions";
 import { Importer } from "./Importer";
 import { InterpretationView, NewInterpretation } from "./InterpretationView";
 import type { Target } from "./links";
+import { ExportDialog } from "./ExportDialog";
 import { FieldNotes, Interpretations } from "./Lists";
 import { NoteView } from "./NoteView";
 import { Reader } from "./Reader";
+import { Search } from "./Search";
+import type { Hit } from "./search";
 import { ShareDialog } from "./ShareDialog";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import type { Insert } from "./TextEditor";
@@ -20,9 +23,10 @@ import { Join, Welcome } from "./Welcome";
 
 export type View =
   // `beside` is the interpretation open beside it; `visit` makes every jump count, even to the same place.
-  | { kind: "source"; id: string; at?: number; visit?: number; beside?: string }
+  | { kind: "source"; id: string; at?: number; to?: number; visit?: number; beside?: string; spot?: Hit }
   | { kind: "code"; id: string }
-  | { kind: "interpretation"; id: string }
+  // `spot` is something to point out in its text, also when it is beside a source.
+  | { kind: "interpretation"; id: string; spot?: Hit }
   | { kind: "new" }
   // A field note being written.
   | { kind: "note"; id: string }
@@ -47,6 +51,9 @@ export function App() {
   // Asked to close the window or the project while something isn't shared or saved.
   const [closing, setClosing] = useState<{ what: "window" | "project"; unsaved: boolean } | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  /** Being exported: everything, or to begin with just one interpretation. */
+  const [exporting, setExporting] = useState<{ only: string | null } | null>(null);
+  const searchField = useRef<HTMLInputElement>(null);
 
   const run: Run = useCallback(async (work) => {
     setError(null);
@@ -153,17 +160,17 @@ export function App() {
 
   // What is open beside a source stays there until it is closed.
   const beside = view?.kind === "source" ? view.beside : undefined;
-  const openSource = (id: string, at?: number, by = beside) =>
-    go({ kind: "source", id, at, visit: Date.now(), beside: by });
+  const openSource = (id: string, at?: number, by = beside, to?: number) =>
+    go({ kind: "source", id, at, to, visit: Date.now(), beside: by });
   /** Show someone's passage, also if only someone else's work was being shown. */
-  const openPassage = (from: string) => (source: string, at: number, by: string) => {
+  const openPassage = (from: string | undefined) => (source: string, at: number, by: string) => {
     if (coder && coder !== by) setCoder("");
     openSource(source, at, from);
   };
-  const openInterpretation = (id: string) =>
-    go(view?.kind === "source" && view.beside ? { ...view, beside: id } : { kind: "interpretation", id });
+  const openInterpretation = (id: string, spot?: Hit) =>
+    go(view?.kind === "source" && view.beside ? { ...view, beside: id, spot } : { kind: "interpretation", id, spot });
   const openBeside = (id: string) =>
-    go(view?.kind === "source" ? { ...view, beside: id } : { kind: "interpretation", id });
+    go(view?.kind === "source" ? { ...view, beside: id, spot: undefined } : { kind: "interpretation", id });
   /** From an interpretation, sources open beside it. */
   const follow = (from: string) => (target: Target) => {
     if (target.kind === "passage") openSource(target.id, target.start, from);
@@ -193,6 +200,20 @@ export function App() {
       go({ kind: "note", id: added[0] });
     }
   };
+
+  const { setOpen: openList } = list;
+  useEffect(() => {
+    const search = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
+      if (!document.querySelector("#project-list") || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      openList(true);
+      // The list may have been hidden until now.
+      setTimeout(() => searchField.current?.select());
+    };
+    document.addEventListener("keydown", search);
+    return () => document.removeEventListener("keydown", search);
+  }, [openList]);
 
   const alert = error && (
     <div className="alert" role="alert">
@@ -281,6 +302,15 @@ export function App() {
         >
           Back up…
         </button>
+        <button
+          id="export-all"
+          onClick={async () => {
+            await flush.current?.();
+            setExporting({ only: null });
+          }}
+        >
+          Export…
+        </button>
         <button onClick={() => close("project")}>Close project</button>
         {home.can_share && (
           <button
@@ -307,62 +337,72 @@ export function App() {
       </header>
 
       <nav aria-label="Project" id="project-list" hidden={!list.open}>
-        <section>
-          <div className="section-head">
-            <h2>Sources</h2>
-            <label className="file-button plus" title="Add a source">
-              +
-              <input
-                type="file"
-                aria-label="Add a source: a PDF"
-                accept=".pdf,application/pdf"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) go({ kind: "import", file });
-                }}
-              />
-            </label>
-          </div>
-          <ul className="sources">
-            {snap.sources.filter((s) => !s.note).map((s) => (
-              <li key={s.id}>
-                <button
-                  aria-current={source && source.id === s.id ? "true" : undefined}
-                  onClick={() => openSource(s.id)}
-                >
-                  <span className="label">{s.title}</span>
-                  <span className="tally">{codings.filter((c) => c.source === s.id).length}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {snap.sources.every((s) => s.note) && (
-            <p className="hint">Add a PDF with text that can be selected. Take out names first.</p>
-          )}
-        </section>
-        <FieldNotes
+        <Search
           snap={snap}
-          current={(note && note.id) || (source && source.id) || null}
-          onAdd={addNote}
+          field={searchField}
+          onOpenSource={(id, start, end) => openSource(id, start, undefined, end)}
           onOpenDraft={(id) => go({ kind: "note", id })}
-          onOpenSource={(id) => openSource(id)}
-        />
-        <Interpretations
-          snap={snap}
-          current={interpretation ? interpretation.id : null}
-          run={run}
-          onSnap={setSnap}
-          onAdd={() => go({ kind: "new" })}
-          onOpen={openInterpretation}
-        />
-        <CodeTree
-          snap={snap}
-          codings={codings}
-          current={code ? code.id : null}
-          run={run}
-          onSnap={setSnap}
-          onOpen={(id) => go({ kind: "code", id })}
-        />
+          onOpenInterpretation={openInterpretation}
+          onOpenPassage={openPassage(beside)}
+          onOpenCode={(id) => go({ kind: "code", id })}
+        >
+          <section>
+            <div className="section-head">
+              <h2>Sources</h2>
+              <label className="file-button plus" title="Add a source">
+                +
+                <input
+                  type="file"
+                  aria-label="Add a source: a PDF"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) go({ kind: "import", file });
+                  }}
+                />
+              </label>
+            </div>
+            <ul className="sources">
+              {snap.sources.filter((s) => !s.note).map((s) => (
+                <li key={s.id}>
+                  <button
+                    aria-current={source && source.id === s.id ? "true" : undefined}
+                    onClick={() => openSource(s.id)}
+                  >
+                    <span className="label">{s.title}</span>
+                    <span className="tally">{codings.filter((c) => c.source === s.id).length}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {snap.sources.every((s) => s.note) && (
+              <p className="hint">Add a PDF with text that can be selected. Take out names first.</p>
+            )}
+          </section>
+          <FieldNotes
+            snap={snap}
+            current={(note && note.id) || (source && source.id) || null}
+            onAdd={addNote}
+            onOpenDraft={(id) => go({ kind: "note", id })}
+            onOpenSource={(id) => openSource(id)}
+          />
+          <Interpretations
+            snap={snap}
+            current={interpretation ? interpretation.id : null}
+            run={run}
+            onSnap={setSnap}
+            onAdd={() => go({ kind: "new" })}
+            onOpen={(id) => openInterpretation(id)}
+          />
+          <CodeTree
+            snap={snap}
+            codings={codings}
+            current={code ? code.id : null}
+            run={run}
+            onSnap={setSnap}
+            onOpen={(id) => go({ kind: "code", id })}
+          />
+        </Search>
       </nav>
       {list.open && <Resizer side="left" label="Width of the list" {...list.resizer} />}
 
@@ -411,6 +451,7 @@ export function App() {
               key={source.id}
               source={source}
               at={view?.kind === "source" ? view.at : undefined}
+              to={view?.kind === "source" ? view.to : undefined}
               visit={view?.kind === "source" ? view.visit : undefined}
               snap={snap}
               codings={codings.filter((c) => c.source === source.id)}
@@ -444,7 +485,7 @@ export function App() {
             onSnap={setSnap}
             onDeleted={() => setView(null)}
             onOpen={(id, at) => openSource(id, at)}
-            onOpenInterpretation={openInterpretation}
+            onOpenInterpretation={(id) => openInterpretation(id)}
           />
         )}
         {note && (
@@ -495,6 +536,8 @@ export function App() {
               onDeleted={() => setView(source ? { kind: "source", id: source.id } : null)}
               onOpen={follow(interpretation.id)}
               onOpenPassage={openPassage(interpretation.id)}
+              onExport={() => setExporting({ only: interpretation.id })}
+              spot={view?.kind === "source" || view?.kind === "interpretation" ? view.spot : undefined}
             />
           </div>
         )}
@@ -506,6 +549,9 @@ export function App() {
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
       {dialog === "backup" && (
         <BackupDialog snap={snap} choosePlace={home.can_share} onClose={() => setDialog(null)} />
+      )}
+      {exporting && (
+        <ExportDialog snap={snap} only={exporting.only} choosePlace={home.can_share} onClose={() => setExporting(null)} />
       )}
       {dialog === "waiting" && (
         <Waiting

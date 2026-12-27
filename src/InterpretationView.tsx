@@ -42,6 +42,9 @@ export function InterpretationView(props: {
   onDeleted: () => void;
   onOpen: (target: Target) => void;
   onOpenPassage: (source: string, at: number, coder: string) => void;
+  onExport: () => void;
+  /** Something to point out in the text. */
+  spot?: { start: number; end: number };
 }) {
   const { interpretation: stored, snap, run, flush, onSnap } = props;
   const { id } = stored;
@@ -257,6 +260,7 @@ export function InterpretationView(props: {
             onChange={(text) => edit({ text })}
             onBlur={() => void save()}
             onOpen={props.onOpen}
+            spot={props.spot}
           />
           <MentionedIn
             by={mentionedIn(snap.interpretations, "interpretation", id)}
@@ -281,6 +285,9 @@ export function InterpretationView(props: {
           }
         >
           {history ? "Hide history" : "Show history"}
+        </button>
+        <button id="export-this" onClick={() => void save().then((ok) => ok && props.onExport())}>
+          Export to Word…
         </button>
         {!others && <button onClick={() => setDeleting(true)}>Delete…</button>}
       </div>

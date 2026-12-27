@@ -11,8 +11,8 @@ use tauri::{AppHandle, Manager, State};
 #[derive(Default)]
 struct App {
     project: Option<Project>,
-    /// The PDF being looked at, until it is added or abandoned.
-    pending_pdf: Option<Vec<u8>>,
+    /// What the interface sent last: a PDF being looked at, or a document to save.
+    held: Option<Vec<u8>>,
 }
 
 type Shared<'a> = State<'a, Mutex<App>>;
@@ -46,7 +46,7 @@ impl App {
     fn opened(&mut self, project: Project) -> Reply<Snapshot> {
         let snapshot = project.snapshot()?;
         self.project = Some(project);
-        self.pending_pdf = None;
+        self.held = None;
         Ok(snapshot)
     }
 
@@ -213,25 +213,47 @@ fn back_up(handle: AppHandle, app: Shared, path: Option<String>) -> Reply<String
     let project = app.project()?;
     let target = match path {
         Some(path) if can_share() => full_path(&path)?,
-        _ => {
-            let dir = backups_dir(&handle)?;
-            std::fs::create_dir_all(&dir).map_err(Error::from)?;
-            let name: String = project
-                .state()
-                .name
-                .chars()
-                .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-                .take(60)
-                .collect();
-            // Never over an earlier backup.
-            (1..)
-                .map(|n| dir.join(format!("{} {n}.strandbackup", name.trim())))
-                .find(|p| !p.exists())
-                .expect("some number is free")
-        }
+        _ => free_place(&handle, project, "strandbackup")?,
     };
     project.back_up(&target)?;
-    Ok(target.file_name().unwrap_or_default().to_string_lossy().into_owned())
+    Ok(name_of(&target))
+}
+
+/// A new file where backups go, never over an earlier one.
+fn free_place(handle: &AppHandle, project: &Project, extension: &str) -> Reply<PathBuf> {
+    let dir = backups_dir(handle)?;
+    std::fs::create_dir_all(&dir).map_err(Error::from)?;
+    let name = &project.state().name;
+    let name: String = name.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).take(60).collect();
+    let place = |n: u32| dir.join(format!("{} {n}.{extension}", name.trim()));
+    Ok((1..).map(place).find(|p| !p.exists()).expect("some number is free"))
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// Save the Word document that the interface made and sent just before. Returns where it
+/// went. `replace` is for a place from the save dialog, which has asked about that.
+#[tauri::command(async)]
+fn save_document(handle: AppHandle, app: Shared, path: Option<String>, replace: bool) -> Reply<String> {
+    let mut app = lock(&app);
+    let document = app.held.take().ok_or_else(|| failure("There is no document to save."))?;
+    let project = app.project()?;
+    let target = match path {
+        Some(path) if can_share() => {
+            let path = full_path(&path)?;
+            let named = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+            let target = if named { path } else { PathBuf::from(format!("{}.docx", path.display())) };
+            if target.exists() && !(named && replace) {
+                return Err(failure("There is already a document with that name. Choose another."));
+            }
+            target
+        }
+        _ => free_place(&handle, project, "docx")?,
+    };
+    project.save_document(&target, &document)?;
+    Ok(name_of(&target))
 }
 
 #[tauri::command(async)]
@@ -254,30 +276,30 @@ fn source_text(app: Shared, id: Id) -> Reply<String> {
     Ok(lock(&app).project()?.source_text(id)?)
 }
 
-/// PDFs go to and from the interface as raw bytes, which is far quicker than JSON.
+/// Files go to and from the interface as raw bytes, which is far quicker than JSON.
 #[tauri::command(async)]
 fn source_pdf(app: Shared, id: Id) -> Reply<Response> {
     Ok(Response::new(lock(&app).project()?.source_pdf(id)?))
 }
 
 #[tauri::command(async)]
-fn hold_pdf(app: Shared, request: Request) -> Reply<()> {
+fn hold_file(app: Shared, request: Request) -> Reply<()> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(failure("Expected a file."));
     };
-    lock(&app).pending_pdf = Some(bytes.clone());
+    lock(&app).held = Some(bytes.clone());
     Ok(())
 }
 
 #[tauri::command(async)]
 fn add_source(app: Shared, source: NewSource) -> Reply<(Id, Snapshot)> {
     let mut app = lock(&app);
-    let Some(pdf) = app.pending_pdf.take() else {
+    let Some(pdf) = app.held.take() else {
         return Err(failure("Choose a PDF first."));
     };
     let added = app.change(|p| p.add_source(source, &pdf));
     if added.is_err() {
-        app.pending_pdf = Some(pdf);
+        app.held = Some(pdf);
     }
     added
 }
@@ -513,12 +535,13 @@ pub fn run() {
             join_project,
             restore_backup,
             back_up,
+            save_document,
             close_project,
             join_as_new,
             join_as_existing,
             source_text,
             source_pdf,
-            hold_pdf,
+            hold_file,
             add_source,
             remove_source,
             add_code,

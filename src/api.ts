@@ -183,13 +183,18 @@ export const api = {
   restoreBackup: (path: string) => invoke<Snapshot>("restore_backup", { path }),
   /** Without a path, Strand chooses the place. Returns the file's name. */
   backUp: (path: string | null) => invoke<string>("back_up", { path }),
+  /** A Word document. Without a path, Strand chooses the place. Returns the file's name. */
+  saveDocument: async (path: string | null, replace: boolean, document: Uint8Array) => {
+    await api.holdFile(document);
+    return invoke<string>("save_document", { path, replace });
+  },
   closeProject: () => invoke<void>("close_project"),
   joinAsNew: (name: string) => invoke<Snapshot>("join_as_new", { name }),
   joinAsExisting: (id: string) => invoke<Snapshot>("join_as_existing", { id }),
   sourceText: (id: string) => invoke<string>("source_text", { id }),
   sourcePdf: async (id: string) => new Uint8Array(await invoke<ArrayBuffer>("source_pdf", { id })),
-  /** The file that `addSource` will add. */
-  holdPdf: (bytes: Uint8Array) => invoke<void>("hold_pdf", bytes),
+  /** Sent ahead, for `addSource` to add. */
+  holdFile: (bytes: Uint8Array) => invoke<void>("hold_file", bytes),
   addSource: (source: { title: string; pages: string[]; extractor: string }) =>
     invoke<[string, Snapshot]>("add_source", { source }),
   removeSource: (id: string) => invoke<Snapshot>("remove_source", { id }),

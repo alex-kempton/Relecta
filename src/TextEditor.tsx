@@ -196,6 +196,8 @@ export function TextEditor(props: {
   onChange: (text: string) => void;
   onBlur: () => void;
   onOpen: Open;
+  /** Something to point out in the text. Each new object counts. */
+  spot?: { start: number; end: number };
 }) {
   const { insert } = props;
   const box = useRef<HTMLDivElement>(null);
@@ -275,6 +277,19 @@ export function TextEditor(props: {
     while (end < most && old[old.length - 1 - end] === text[text.length - 1 - end]) end++;
     editor.dispatch({ changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) } });
   }, [props.text]);
+
+  const { spot } = props;
+  useEffect(() => {
+    const editor = view.current!;
+    // It may have become shorter meanwhile.
+    if (!spot || spot.end > editor.state.doc.length) return;
+    visited.current = true;
+    editor.focus();
+    editor.dispatch({
+      selection: { anchor: spot.start, head: spot.end },
+      effects: EditorView.scrollIntoView(spot.start, { y: "center" }),
+    });
+  }, [spot]);
 
   /** Where a passage being dragged would land. */
   const [dropLine, setDropLine] = useState<number | null>(null);

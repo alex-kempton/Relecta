@@ -69,6 +69,8 @@ function selected(body: HTMLElement | null, text: string, sheets: Map<number, Sh
 export function Reader(props: {
   source: Source;
   at?: number;
+  /** Until where, for a passage that may not be marked. */
+  to?: number;
   visit?: number;
   snap: Snapshot;
   codings: Coding[];
@@ -247,11 +249,12 @@ export function Reader(props: {
     // Point out the passage that was asked for.
     const here = marksNow.current.filter((m) => m.start === props.at);
     setShown(here.map((m) => m.id));
-    setFocus(shortest(here));
+    setFocus(props.to === undefined ? shortest(here) : { start: props.at, end: props.to });
+    setAdding(false);
     // The pages may still have to be laid out.
     const timers = [0, 100, 300, 1000].map((ms) => setTimeout(reach, ms));
     return () => timers.forEach(clearTimeout);
-  }, [ready, pdf, props.at, props.visit, reach]);
+  }, [ready, pdf, props.at, props.to, props.visit, reach]);
 
   // Opening the details can take room from the page: keep the passage in view.
   useEffect(() => {

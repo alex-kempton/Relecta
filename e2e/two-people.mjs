@@ -809,6 +809,51 @@ try {
   assert.deepEqual(pdfs(ana), pdfs(ben));
   assert(!inFolder(ana).includes("Lopez"));
 
+  // Ana searches everything: a result leads to the words themselves.
+  await ana.control("f");
+  await ana.type("#search", "NEVER  felt");
+  await ana.find("#results [aria-label=Sources] mark", "never felt");
+  await ana.shot("30-search");
+  await ana.click("#results [aria-label=Sources] .place");
+  await ana.find("mark.focus", "never");
+  assert(await ana.visible("mark.focus"));
+  await ana.type("#search", "too quick", { clear: true });
+  await ana.click("#results [aria-label=Interpretations] .place", "too quick");
+  await ana.find("#writing", "Are they too quick?");
+  await sleep(200);
+  assert.equal(await ana.run("return getSelection().toString()"), "too quick");
+  await ana.type("#search", "zzz", { clear: true });
+  await ana.find("#results", "Nothing found");
+  await ana.type("#search", "\uE00C");
+  await ana.find(".sources button", "Interview 1");
+
+  // She exports to Word. What is private stays out, until she wants it in.
+  const document = join(dir, "Report.docx");
+  await ana.click("#export-all");
+  await ana.click("#export-codes");
+  await ana.shot("31-export");
+  await ana.type("#export-path", document);
+  await ana.click("#export-now");
+  await ana.find("dialog", "Report.docx");
+  await ana.click("#export-close");
+  const exported = readFileSync(document, "utf8");
+  assert(exported.startsWith("PK") && exported.includes("I never felt safe there.") && exported.includes("Interview 1, p. 1"));
+  assert(!exported.includes("Doubts about Ben") && !exported.includes("too quick"));
+  if (shots) writeFileSync(join(shots, "Report.docx"), readFileSync(document));
+  await ana.open(".interpretations button", "Doubts about Ben");
+  await ana.click("#export-this");
+  await ana.find("dialog .warning", "a private interpretation");
+  // A name that was typed never replaces a file.
+  await ana.type("#export-path", join(dir, "Report"));
+  await ana.click("#export-now");
+  await ana.find("dialog .error", "already a document");
+  assert.equal(readFileSync(document, "utf8"), exported);
+  await ana.type("#export-path", " 2");
+  await ana.click("#export-now");
+  await ana.find("dialog", "Report 2.docx");
+  await ana.click("#export-close");
+  assert(readFileSync(join(dir, "Report 2.docx"), "utf8").includes("too quick"));
+
   // Ana makes a backup, codes something, and is reminded that it isn't shared.
   const backup = join(dir, "backup.strandbackup");
   await ana.click("button", "Back up…");
@@ -868,6 +913,20 @@ try {
   await cy.click("#back-up");
   await cy.find("dialog", "On my own 1.strandbackup");
   await cy.click("#backup-close");
+  await cy.open("#search");
+  await cy.type("#search", "cafe");
+  await sleep(300);
+  await cy.shot("32-search-ipad");
+  await cy.click("#results .place", "Café closed");
+  await cy.find("mark.focus", "Café");
+  await cy.open("#search");
+  await cy.type("#search", "\uE00C");
+  await cy.click("#export-all");
+  await cy.click("#export-codes");
+  assert(!(await cy.run("return Boolean(document.querySelector('#export-path'))")));
+  await cy.click("#export-now");
+  await cy.find("dialog", "On my own 1.docx");
+  await cy.click("#export-close");
   // What was typed but not added is still there when opening the project again.
   await cy.open("[aria-label='Add an interpretation']");
   await cy.type("#new-interpretation", "A thought in between");

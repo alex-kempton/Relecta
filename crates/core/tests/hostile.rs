@@ -540,6 +540,22 @@ fn backups_stay_out_of_the_shared_folder() {
 }
 
 #[test]
+fn documents_are_saved_whole_and_only_where_they_belong() {
+    let t = team();
+    let ana = &t.ana.project;
+    for wrong in [t.ana.folder.join("a.docx"), t.dir.path().join("Ana/a.docx"), t.dir.path().join("nowhere/a.docx")] {
+        assert!(ana.save_document(&wrong, b"words").is_err(), "{wrong:?}");
+        assert!(!wrong.exists());
+    }
+    let good = t.dir.path().join("a.docx");
+    ana.save_document(&good, b"words").unwrap();
+    ana.save_document(&good, b"new").unwrap();
+    assert_eq!(fs::read(&good).unwrap(), b"new");
+    let left = fs::read_dir(t.dir.path()).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().ends_with(".tmp"));
+    assert_eq!(left.count(), 0);
+}
+
+#[test]
 fn damaged_and_doctored_backups_are_refused() {
     let mut t = team();
     t.ana.project.add_note(&note("Waiting room", "Quiet.")).unwrap();

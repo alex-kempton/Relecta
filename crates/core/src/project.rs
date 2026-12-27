@@ -1582,20 +1582,9 @@ impl Project {
 
     /// Everything in one file, including what is private and unshared changes.
     pub fn back_up(&self, target: &Path) -> Result<()> {
-        let Some(dir) = target.parent().and_then(|d| d.canonicalize().ok()) else {
-            return msg("That folder doesn't exist.");
-        };
-        let shared = self.store.get("folder")?.and_then(|f| Path::new(&f).canonicalize().ok());
-        if shared.is_some_and(|shared| dir.starts_with(shared)) {
-            return msg("That is the shared folder. A backup holds what is private too, so save it somewhere else.");
-        }
-        if dir.starts_with(self.root.canonicalize()?) {
-            return msg("Save the backup outside Strand's own storage.");
-        }
-        let tmp = dir.join(format!("~strand-{}.tmp", random_name()));
-        let written = (|| {
-            self.store.copy_to(&tmp)?;
-            let db = Connection::open(&tmp)?;
+        self.place_outside(target, |tmp| {
+            self.store.copy_to(tmp)?;
+            let db = Connection::open(tmp)?;
             db.execute_batch("CREATE TABLE pdfs (sha256 TEXT PRIMARY KEY, body BLOB NOT NULL) STRICT;")?;
             let kept = self.store.pdf_ids()?;
             for id in self.known.pdfs().intersection(&kept) {
@@ -1603,7 +1592,31 @@ impl Project {
                     db.execute("INSERT INTO pdfs VALUES (?1, ?2)", params![id.to_string(), body])?;
                 }
             }
-            drop(db);
+            Ok(())
+        })
+    }
+
+    /// Save a Word document that was made from the project.
+    pub fn save_document(&self, target: &Path, document: &[u8]) -> Result<()> {
+        self.place_outside(target, |tmp| Ok(fs::write(tmp, document)?))
+    }
+
+    /// Put a file that may hold private things where someone wants it: whole or not at
+    /// all, and never where colleagues or Strand itself would find it.
+    fn place_outside(&self, target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+        let Some(dir) = target.parent().and_then(|d| d.canonicalize().ok()) else {
+            return msg("That folder doesn't exist.");
+        };
+        let shared = self.store.get("folder")?.and_then(|f| Path::new(&f).canonicalize().ok());
+        if shared.is_some_and(|shared| dir.starts_with(shared)) {
+            return msg("That is the shared folder, where only Strand's own files belong. Save it somewhere else.");
+        }
+        if dir.starts_with(self.root.canonicalize()?) {
+            return msg("Save it outside Strand's own storage.");
+        }
+        let tmp = dir.join(format!("~strand-{}.tmp", random_name()));
+        let written = (|| {
+            write(&tmp)?;
             fs::File::open(&tmp)?.sync_all()?;
             #[cfg(unix)]
             {

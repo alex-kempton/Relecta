@@ -81,6 +81,22 @@ nav section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .section-head { display: flex; gap: 6px; align-items: center; min-height: 32px; }
 .section-head h2 { flex: 1; }
 
+/* Searching */
+#results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+#results > p:empty { display: none; }
+#results li button { white-space: normal; }
+#results .found-in { font-weight: 600; }
+#results .place { padding-left: 16px; font: 14px/1.45 var(--read); }
+#results .place span { min-width: 0; overflow-wrap: anywhere; }
+#results .place mark { background: rgb(233 183 53 / 0.45); color: inherit; }
+#results .more { padding-left: 16px; color: var(--accent); }
+
+/* Exporting */
+.which { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.which legend { font-weight: 600; padding: 0 4px; }
+.which ul { display: grid; gap: 6px; max-height: 26vh; overflow-y: auto; }
+.which .check span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
+
 /* Folders */
 .folder-head { display: flex; align-items: center; border-radius: 6px; }
 .folder-head .folder-name { flex: 1; min-width: 0; font-weight: 600; }
