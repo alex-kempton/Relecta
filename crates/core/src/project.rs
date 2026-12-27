@@ -877,7 +877,7 @@ impl Project {
         Ok((recent && typing && same && free && !first).then(|| (id, before.clone())))
     }
 
-    /// Own evidence goes with it. If others added some, it stays.
+    /// Whether someone else, or oneself on another computer, ever deleted this.
     fn deleted_elsewhere(&self, id: Id) -> bool {
         self.known.usable().any(|(_, c)| {
             matches!(&c.what, What::DeleteInterpretation { interpretation, .. } if *interpretation == id)
@@ -885,6 +885,7 @@ impl Project {
         })
     }
 
+    /// Own evidence goes with it. If others added some, it stays.
     pub fn delete_interpretation(&mut self, id: Id) -> Result<()> {
         let me = self.require_me()?;
         let replaces = self.interpretation(id)?.heads.clone();

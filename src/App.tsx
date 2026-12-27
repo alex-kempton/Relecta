@@ -275,6 +275,7 @@ export function App() {
         <button
           onClick={async () => {
             await flush.current?.();
+            await flushTyped();
             setDialog("backup");
           }}
         >
