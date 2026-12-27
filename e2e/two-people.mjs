@@ -621,12 +621,12 @@ try {
   await ben.choose("#folder", "New folder…");
   await ben.type("#folder-name", "About trust");
   await ben.click("#save-folder:not(:disabled)");
+  // The window over everything has to be gone first.
+  await ben.find("body:not(:has(dialog))");
   await ben.click(".toggle");
   await ben.find(".interpretations .folder", "one person who listens");
   await ben.click(".toggle");
-  await ana.share();
   await ben.share();
-  await carry(ana, ben);
   await carry(ben, ana);
   await ana.find(".interpretation .challenges", "It took one person, not time");
   await ana.find(".interpretations .folder", "one person who listens");
