@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Interpretation, Source } from "./api";
-import { addBlock, describe as describeTarget, findLinks, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
+import { addBlock, describe as describeTarget, dropBlock, findLinks, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
 
 const A = "1".repeat(64);
 const B = "2".repeat(64);
@@ -53,4 +53,14 @@ test("a quote lands after the paragraph being written, and writing continues bel
   expect(put("o|ne\n\ntwo")).toBe("one\n\n> Q\n\n|\n\ntwo");
   expect(put("o|ne\ntwo")).toBe("one\n\n> Q\n\n|\n\ntwo");
   expect(put("> a|\n> b\n\ntwo")).toBe("> a\n> b\n\n> Q\n\n|\n\ntwo");
+});
+
+test("a quote can be dropped after a paragraph, or above them all", () => {
+  const drop = (text: string, at: number, above: boolean) => {
+    const { from, insert } = dropBlock(text, at, above, "> Q");
+    return text.slice(0, from) + insert + text.slice(from);
+  };
+  expect(drop("one\n\ntwo", 1, true)).toBe("> Q\n\none\n\ntwo");
+  expect(drop("one\n\ntwo", 1, false)).toBe("one\n\n> Q\n\n\n\ntwo");
+  expect(drop("", 0, true)).toBe("> Q\n\n");
 });

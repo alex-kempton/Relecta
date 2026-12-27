@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { HistoryList, type Run } from "./App";
 import {
   api,
@@ -12,10 +12,10 @@ import {
 import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } from "./Decisions";
 import { FromFile } from "./FromFile";
 import { BEARINGS, editable, HINT, readStatus, STATUSES, titled, writeStatus, type Status } from "./interpret";
-import { mentionedIn, placeName, type Target } from "./links";
+import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { Choices, PrivateChoice } from "./PassagePanel";
-import { TextEditor, type Insert } from "./TextEditor";
+import { dragPassage, TextEditor, type Insert } from "./TextEditor";
 import { Dialog, when } from "./ui";
 
 /** Files end with a newline, which would look like an empty line here. */
@@ -23,6 +23,8 @@ const shown = (text: string) => text.replace(/\n$/, "");
 /** The same text, apart from that newline? Then leave what is typed alone. */
 const same = (typed: string, stored: string) => typed === stored || `${typed}\n` === stored;
 const textHeads = (m: Before) => m.heads.text ?? [];
+/** From this width on, the passages stand to the right of the text. */
+const ROOM_BESIDE = 800;
 
 /**
  * Texts save themselves: shortly after typing stops, and before anything else
@@ -50,6 +52,15 @@ export function InterpretationView(props: {
   const [saved, setSaved] = useState(true);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const columns = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => setWide(columns.current!.clientWidth >= ROOM_BESIDE);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(columns.current!);
+    return () => observer.disconnect();
+  }, []);
 
   // What is on screen, and what the screen was last known to match when saved.
   const now = useRef({ title: start.title, text: start.text });
@@ -246,20 +257,28 @@ export function InterpretationView(props: {
           </div>
         </section>
       )}
-      <TextEditor
-        insert={props.insert}
-        text={text}
-        names={snap}
-        onChange={(text) => edit({ text })}
-        onBlur={() => void save()}
-        onOpen={props.onOpen}
-      />
-      <Standing key={stored.status} interpretation={stored} disabled={open("status")} onChange={change} />
-      <MentionedIn
-        by={mentionedIn(snap.interpretations, "interpretation", id)}
-        onOpen={(id) => props.onOpen({ kind: "interpretation", id })}
-      />
-      <Beside {...props} />
+      <div className={wide ? "columns wide" : "columns"} ref={columns}>
+        <div className="about">
+          <TextEditor
+            insert={props.insert}
+            text={text}
+            names={snap}
+            onChange={(text) => edit({ text })}
+            onBlur={() => void save()}
+            onOpen={props.onOpen}
+          />
+          <Standing key={stored.status} interpretation={stored} disabled={open("status")} onChange={change} />
+          <MentionedIn
+            by={mentionedIn(snap.interpretations, "interpretation", id)}
+            onOpen={(id) => props.onOpen({ kind: "interpretation", id })}
+          />
+        </div>
+        <section className="evidence own" aria-label="Passages">
+          <h2>Passages</h2>
+          <EvidenceFor {...props} />
+        </section>
+        <Rivals {...props} />
+      </div>
       <div className="row">
         {text === "" && <FromFile run={run} onText={(text) => (edit({ text }), void save())} />}
         <button
@@ -390,8 +409,8 @@ interface Linked {
   onOpenPassage: (source: string, at: number, coder: string) => void;
 }
 
-/** The passages linked to an interpretation, and its rivals with theirs. */
-function Beside(props: Linked) {
+/** The rivals of an interpretation, with their passages. */
+function Rivals(props: Linked) {
   const { interpretation: now, snap, run, onSnap } = props;
   const [adding, setAdding] = useState(false);
   const links = snap.rivals.filter((r) => r.interpretations.includes(now.id));
@@ -399,73 +418,69 @@ function Beside(props: Linked) {
   const rivals = snap.interpretations.filter(isRival);
   const others = snap.interpretations.filter((i) => i.id !== now.id && !rivals.includes(i));
   return (
-    <>
-      <div className={rivals.length ? "beside" : undefined}>
-        <section className="evidence" aria-label="Passages">
-          <h2>{rivals.length ? "This interpretation" : "Passages"}</h2>
-          <EvidenceFor {...props} />
-        </section>
-        {rivals.map((r) => {
-          const own = links.find((l) => l.interpretations.includes(r.id) && l.coder === snap.me);
-          return (
-            <section className="evidence rival" key={r.id} aria-label={`Rival: ${r.title}`}>
-              <h2>
-                <button onClick={() => props.onOpen({ kind: "interpretation", id: r.id })}>{r.title}</button>
-              </h2>
-              <p className="hint">
-                {STATUSES[readStatus(r.status).status]}
-                {own && (
-                  <button
-                    onClick={async () => {
-                      const next = await run(() => api.removeRival(own.id));
-                      if (next) onSnap(next);
-                    }}
-                  >
-                    Not a rival
-                  </button>
-                )}
-              </p>
-              <EvidenceFor {...props} interpretation={r} />
-            </section>
-          );
-        })}
-      </div>
-      <section>
-        <h2>Rival interpretations</h2>
-        {adding ? (
-          <NewInterpretation
-            snap={snap}
-            rivalOf={now.id}
-            run={run}
-            onCancel={() => setAdding(false)}
-            onAdded={(_, next) => {
-              setAdding(false);
-              onSnap(next);
+    <section className="rivals">
+      <h2>Rival interpretations</h2>
+      {rivals.length > 0 && (
+        <div className="beside">
+          {rivals.map((r) => {
+            const own = links.find((l) => l.interpretations.includes(r.id) && l.coder === snap.me);
+            return (
+              <section className="evidence rival" key={r.id} aria-label={`Rival: ${r.title}`}>
+                <h3>
+                  <button onClick={() => props.onOpen({ kind: "interpretation", id: r.id })}>{r.title}</button>
+                </h3>
+                <p className="hint">
+                  {STATUSES[readStatus(r.status).status]}
+                  {own && (
+                    <button
+                      onClick={async () => {
+                        const next = await run(() => api.removeRival(own.id));
+                        if (next) onSnap(next);
+                      }}
+                    >
+                      Not a rival
+                    </button>
+                  )}
+                </p>
+                <EvidenceFor {...props} interpretation={r} />
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {adding ? (
+        <NewInterpretation
+          snap={snap}
+          rivalOf={now.id}
+          run={run}
+          onCancel={() => setAdding(false)}
+          onAdded={(_, next) => {
+            setAdding(false);
+            onSnap(next);
+          }}
+        />
+      ) : (
+        <div className="row">
+          <select
+            id="add-rival"
+            aria-label="Add a rival interpretation"
+            value=""
+            onChange={async (e) => {
+              const other = e.target.value;
+              if (other === "new") return setAdding(true);
+              const next = await run(() => api.addRival(now.id, other));
+              if (next) onSnap(next);
             }}
-          />
-        ) : (
-          <div className="row">
-            <select
-              id="add-rival"
-              aria-label="Add a rival interpretation"
-              value=""
-              onChange={async (e) => {
-                const other = e.target.value;
-                if (other === "new") return setAdding(true);
-                const next = await run(() => api.addRival(now.id, other));
-                if (next) onSnap(next);
-              }}
-            >
-              <option value="" disabled>
-                Add a rival interpretation…
-              </option>
-              <option value="new">Write a new one…</option>
-              <Choices from={others} />
-            </select>
-          </div>
-        )}
-      </section>
-    </>
+          >
+            <option value="" disabled>
+              Add a rival interpretation…
+            </option>
+            <option value="new">Write a new one…</option>
+            <Choices from={others} />
+          </select>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -476,7 +491,12 @@ function EvidenceFor(props: Linked) {
   const item = (e: Evidence) => {
     const source = snap.sources.find((s) => s.id === e.source);
     return (
-      <li key={e.id}>
+      <li
+        key={e.id}
+        draggable={source !== undefined}
+        title={source && "Drag it into the text to quote it"}
+        onDragStart={(d) => source && dragPassage(d, quoteBlock(e.quote, source, e.start, e.end))}
+      >
         <button onClick={() => props.onOpenPassage(e.source, e.start, e.coder)}>
           <q>{e.quote}</q>
           <small>

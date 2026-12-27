@@ -9,8 +9,8 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. *Str
 - **Write interpretations**, with the source beside you. They can say what
   something means to the people you study, or what you think is going on.
 - **Keep them close to the text.** Quotes land where you are writing and lead back to their
-  place. Gather passages that support an interpretation, challenge it, or that you're unsure about. Type
-  `[[` to link to anything in the project.
+  place. Gather passages that support an interpretation, challenge it, or that you're unsure about, and
+  drag them into the text. Type `[[` to link to anything in the project.
 - **Leave questions open.** Set a rival beside an interpretation, hold it for now, or
   reject it and say why. Every earlier version stays.
 - **Code** passages with quick labels, and see everything gathered under one.

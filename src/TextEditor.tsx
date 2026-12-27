@@ -10,10 +10,24 @@ import {
   WidgetType,
   type DecorationSet,
 } from "@codemirror/view";
-import { useEffect, useRef, type RefObject } from "react";
-import { describe, findLinks, insertBlock, writeLink, type Link, type Named, type Names, type Target } from "./links";
+import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { describe, dropBlock, findLinks, insertBlock, writeLink, type Link, type Named, type Names, type Target } from "./links";
 
 type Open = (target: Target) => void;
+
+/** What a passage is dragged as, so that nothing else is taken for one. */
+const PASSAGE = "application/x-strand-passage";
+export function dragPassage(e: DragEvent, block: string) {
+  e.dataTransfer.setData(PASSAGE, block);
+  e.dataTransfer.effectAllowed = "copy";
+}
+
+/** Where something dropped at a point on the screen would go. */
+function landing(editor: EditorView, { clientX: x, clientY: y }: DragEvent, block: string) {
+  const first = editor.coordsAtPos(0);
+  const above = first !== null && y < (first.top + first.bottom) / 2;
+  return dropBlock(editor.state.doc.toString(), editor.posAtCoords({ x, y }, false), above, block);
+}
 
 /** A link as people see it: the current name of what it points at. */
 class Chip extends WidgetType {
@@ -228,6 +242,9 @@ export function TextEditor(props: {
     editor.dispatch({ changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) } });
   }, [props.text]);
 
+  /** Where a passage being dragged would land. */
+  const [dropLine, setDropLine] = useState<number | null>(null);
+
   const { codes, sources, interpretations } = props.names;
   useEffect(() => {
     view.current!.dispatch({
@@ -237,7 +254,44 @@ export function TextEditor(props: {
 
   return (
     <>
-      <div className="text-editor" ref={box} />
+      <div
+        className="text-editor"
+        ref={box}
+        // Before the editor itself, which would drop it in the middle of a word.
+        onDragOverCapture={(e) => {
+          if (!e.dataTransfer.types.includes(PASSAGE)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = "copy";
+          const editor = view.current!;
+          const { from } = landing(editor, e, "");
+          const at = editor.coordsAtPos(from);
+          if (!at) return;
+          const above = from === 0 && editor.state.doc.length > 0;
+          setDropLine((above ? at.top : at.bottom) - e.currentTarget.getBoundingClientRect().top);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropLine(null);
+        }}
+        onDropCapture={(e) => {
+          setDropLine(null);
+          const block = e.dataTransfer.getData(PASSAGE);
+          if (!block) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const editor = view.current!;
+          const put = landing(editor, e, block);
+          visited.current = true;
+          editor.dispatch({
+            changes: { from: put.from, insert: put.insert },
+            selection: { anchor: put.cursor },
+            scrollIntoView: true,
+          });
+          editor.focus();
+        }}
+      >
+        {dropLine !== null && <div className="drop-line" style={{ top: dropLine }} />}
+      </div>
       <button
         className="insert-link"
         // Keep the cursor in the text.

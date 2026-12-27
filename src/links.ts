@@ -102,6 +102,12 @@ export function insertBlock(text: string, at: number, block: string) {
   return { from, insert, cursor: from + lead.length + block.length + 2 };
 }
 
+/** Where a block goes that is dropped at `at`, or above everything. */
+export function dropBlock(text: string, at: number, above: boolean, block: string) {
+  if (!above || !text.trim()) return insertBlock(text, at, block);
+  return { from: 0, insert: `${block}\n\n`, cursor: block.length + 2 };
+}
+
 export type Names = Pick<Snapshot, "codes" | "sources" | "interpretations">;
 
 /** What a link points at now, or `null` if it isn't here. */

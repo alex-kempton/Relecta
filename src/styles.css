@@ -115,7 +115,8 @@ main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minma
 .writing { height: 100%; padding: 28px 40px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .writing > * { width: 100%; max-width: 760px; }
 .writing .code-name { font-size: 20px; font-weight: 600; }
-.text-editor { flex: none; min-height: 240px; border: 1px solid #aab5b0; border-radius: 6px; overflow: hidden; display: grid; cursor: text; }
+.text-editor { position: relative; flex: none; min-height: 240px; border: 1px solid #aab5b0; border-radius: 6px; overflow: hidden; display: grid; cursor: text; }
+.drop-line { position: absolute; z-index: 1; left: 14px; right: 14px; height: 3px; border-radius: 2px; background: #3f8f83; pointer-events: none; }
 .text-editor .cm-editor { min-width: 0; outline: none; }
 .text-editor:focus-within { outline: 2px solid #3f8f83; }
 .text-editor .cm-scroller { font: 17px/1.65 var(--read); }
@@ -140,7 +141,6 @@ main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minma
 .cm-tooltip .cm-completionDetail { font-style: normal; color: var(--muted); font-size: 12px; margin: 0; }
 .cm-tooltip .cm-completionMatchedText { text-decoration: none; font-weight: 600; }
 .insert-link { align-self: flex-start; }
-.writing > .insert-link { width: auto; }
 .mentioned { color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 article .mentioned { margin: -8px 0 20px; }
 .mentioned button { color: var(--accent); padding: 2px 9px; }
@@ -232,11 +232,19 @@ nav .rejected .label { color: var(--muted); }
 .standing { display: grid; gap: 8px; }
 .standing textarea { resize: vertical; }
 .interpretation > * { flex-shrink: 0; min-width: 0; }
-.interpretation > .beside { max-width: none; display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.interpretation .beside { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .interpretation section:not(.conflict) { display: grid; gap: 10px; align-content: start; }
 .interpretation .beside > section { border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
-.interpretation h2 button { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
-.interpretation .evidence h3 { margin-bottom: 8px; }
+.interpretation .rival > h3 { font-size: inherit; font-weight: 600; }
+.interpretation h3 button { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.interpretation .evidence div > h3 { margin-bottom: 8px; }
+.interpretation > .columns { max-width: none; display: grid; grid-template-columns: minmax(0, 760px); gap: 14px 24px; }
+.columns .about { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.columns.wide { grid-template: auto 1fr / minmax(0, 760px) minmax(260px, 340px); }
+/* Stays in view beside a long text. */
+.columns.wide > .own { grid-area: 1 / 2 / span 2; align-self: start; position: sticky; top: 0; max-height: calc(100vh - 100px); overflow-y: auto; }
+.interpretation .passages li[draggable="true"] { cursor: grab; }
+.interpretation .passages li[draggable="true"] button:first-child { cursor: inherit; }
 .interpretation .rival > .hint { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .interpretation .passages p { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 14px; }
 .interpretation .passages .remove { width: auto; margin: 4px 14px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 6px; }

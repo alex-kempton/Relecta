@@ -616,7 +616,7 @@ try {
   await ben.choose("#add-rival", "Write a new one…");
   await ben.type("#new-interpretation", "Trust needs one person who listens.");
   await ben.click("#add-interpretation");
-  await ben.find(".rival h2", "one person who listens");
+  await ben.find(".rival h3", "one person who listens");
   // Both change their view of it, differently.
   await ben.choose("#status", "Rejected");
   await ben.find("#save-status:disabled");
@@ -634,7 +634,7 @@ try {
   await carry(ana, ben);
   await carry(ben, ana);
   await ana.find(".interpretation .challenges", "It took one person, not time");
-  await ana.find(".rival h2", "one person who listens");
+  await ana.find(".rival h3", "one person who listens");
   await ana.shot("27-interpretation");
   await ana.click(".conflict .option", "Rejected: One nurse was enough");
   await ana.click(".conflict .decide:not(:disabled)");
