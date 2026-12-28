@@ -363,3 +363,18 @@ fn a_project_from_version_8_goes_on() {
     assert_eq!(results(&suggest(&mut p, &brief, json!([{"quote": "one nurse", "code": "Safety"}]))), ["suggested"]);
     drop(dir);
 }
+
+#[test]
+fn a_field_note_that_is_written_in_again_loses_its_suggestions() {
+    let mut t = team();
+    let p = &mut t.ana;
+    let draft = p.project.add_note(&note("Waiting", "Nobody looks up.")).unwrap();
+    // Nobody can read or code it before it is finished.
+    assert!(!ask(p, "list_project", json!({})).to_string().contains("Waiting"));
+    let made = p.project.finish_note(&draft).unwrap();
+    p.project.add_code("Silence", RED, None).unwrap();
+    assert_eq!(results(&suggest(p, &made.brief(), json!([{"quote": "Nobody looks up", "code": "Silence"}]))), ["suggested"]);
+    p.project.reopen_note(made).unwrap();
+    assert!(p.snap().suggestions.is_empty());
+    assert!(!ask(p, "search_project", json!({"words": "looks up"})).to_string().contains("Waiting"));
+}
