@@ -1,4 +1,4 @@
-# Project format, version 8
+# Project format, version 9
 
 **In short.** Everything people do is recorded as a small *change* that never
 alters afterwards. Each computer keeps all the changes it knows in a private
@@ -77,7 +77,7 @@ PDF and of its text, and neither can be swapped.
 | `create-project` | `name` |
 | `add-person` | `name` (no `by`: this is the person) |
 | `add-source` | `title`, `pdf`, `sha256`, `length`, `pages`, `extractor`, `note` |
-| `add-code` | `name`, `definition`, `colour`, `parent` |
+| `add-code` | `name`, `definition`, `colour`, `parent`, and `suggested` if an AI suggested it |
 | `edit-code` | `code`, `set` (one or more of the above), `replaces` |
 | `delete-code` | `code`, `replaces` |
 | `add-interpretation` | nothing, so that it gives nothing away (see [What stays private](#what-stays-private)) |
@@ -85,7 +85,7 @@ PDF and of its text, and neither can be swapped.
 | `delete-interpretation` | `interpretation`, `replaces` |
 | `add-rival` | `interpretations`: two different ones, lowest ID first |
 | `add-evidence` | `interpretation`, `source`, `start`, `end`, `bearing`, `why` (may be empty) |
-| `add-coding` | `source`, `code`, `start`, `end` |
+| `add-coding` | `source`, `code`, `start`, `end`, and `suggested` if an AI suggested it |
 | `remove-coding`, `remove-rival`, `remove-evidence` | `removes`: only one's own |
 | `add-folder` | `name`, `holds`: `codes`, `interpretations` or `sources` |
 | `rename-folder` | `folder`, `name`, `replaces`: earlier `rename-folder` changes, or none |
@@ -319,6 +319,8 @@ lock                       makes sure that only one window uses the project
 - Unshared edits of a text made within ten minutes are saved as one change. If one takes out 40
   characters or more, what it was before stays in the history on this computer only.
 - What was typed but not added or saved yet is kept in the settings, and in backups. It is never shared.
+- What an AI assistant suggests is in two tables of their own, `suggested` and `proposed`, with what was
+  rejected. They aren't changes, so they are never shared, but they are in backups. See [An AI assistant](#an-ai-assistant).
 - What is deleted or unlinked before it was ever shared is removed, with everything about it, instead
   of being shared as deleted. After deleting an interpretation or field note, the daily copies are renewed too.
   Only a code that others were once placed under is still marked as deleted.
@@ -330,6 +332,20 @@ lock                       makes sure that only one window uses the project
   evidence in it, and its PDF. The daily copies are renewed, so that it isn't in there either.
 - If the database is lost, joining again from the shared folder brings back
   everything that was shared.
+
+## An AI assistant
+
+Relecta can let an AI assistant from outside work on the project that is open, over the Model Context Protocol (MCP).
+
+- Everything it reads comes from the project worked out as if nothing private existed. This is decided in one place,
+  in `crates/core/src/assistant.rs`.
+- The app answers on `127.0.0.1` while this is turned on, to whoever has the project's key. A request with another
+  `Host`, or with an `Origin`, which web pages send, is refused. `relecta --mcp`, for programs that start a server
+  themselves, passes questions on to the app, and never opens a project.
+- The key and the port are in `assistant.json`, beside the projects and not in them or in backups.
+- An assistant suggests by quoting. Relecta looks up where that is, and allows only other spaces and line breaks.
+- Accepting a suggestion writes an ordinary `add-code` or `add-coding` in the name of whoever accepts it, with
+  `"suggested":true` at the end of its own fields. It is left out otherwise, and says nothing about which AI it was.
 
 ## What stays private
 
@@ -407,3 +423,6 @@ their names, in links and in the names of backups. Share files with the old name
 
 Version 8 added folders for sources. Projects in version 7 are opened and go on in version 8. Colleagues who
 still have version 7 need to update before they can receive what is shared after that.
+
+Version 9 added that an AI suggested a code or coding. Projects in versions 7 and 8 are opened and go on in version 9, and
+colleagues need to update as before.

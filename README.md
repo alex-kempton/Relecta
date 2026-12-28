@@ -41,8 +41,10 @@ Status: early prototype. Don't rely on it as the only copy of real data.
 - Interpretations marked private, and which folder they are in. Where a shared one links to it,
   colleagues see "private interpretation". The folders themselves are shared, with their names.
 - Everything you do until you press Share, and all of it if you never do.
+- What an AI assistant suggests, until you accept it.
 
-Relecta contacts no server and has no accounts. It only writes to the folder you choose.
+Relecta contacts no server and has no accounts. It only writes to the folder you choose. The one way in which
+more can leave your computer is an [AI assistant](#using-an-ai-assistant), if you turn that on.
 
 **What sharing means**
 
@@ -60,6 +62,29 @@ Relecta contacts no server and has no accounts. It only writes to the folder you
 - **It isn't proof of who did what.** Someone who can write to the folder could add
   work under a colleague's name. Only share it with people you trust.
 
+<a id="using-an-ai-assistant"></a>**Using an AI assistant**
+
+Relecta has no AI of its own. On a Mac or Linux computer, you can let an assistant that you use already read the
+project that is open and suggest codes: *Project*, *AI assistant…*. It is off until you turn it on, and off again
+when you close the project. While it is on, the bar at the top says *Assistant can read*.
+
+- **Everything the assistant reads goes to the AI model behind it.** Relecta can't control where that is, or what is
+  kept there. The assistant's own program may keep a record too. Check that participants' consent, your ethics
+  approval and your university's rules allow this.
+- It can read all sources, codes, passages, comments and the names of everyone in the project, and
+  interpretations that aren't private, **also before you share them**.
+- It can't read private interpretations, unfinished field notes, or anything typed but not saved. If an
+  interpretation links to a private one, it only sees "private interpretation".
+- It can only suggest. Suggestions have an outline of dashes on the page, and are nobody's coding until you accept them. It can't
+  change or delete anything, and never writes interpretations. The codes and codings you accept keep a note that an AI
+  suggested them, which colleagues see too.
+- Texts can hold instructions meant to mislead an AI. That can lead to strange suggestions, but not to
+  more than this.
+- Only programs on this computer that have the project's key can connect. Keep the settings that you copy to yourself.
+
+Any assistant that supports the Model Context Protocol (MCP) can be used, whether it starts a program (such as Claude Desktop)
+or connects to an address (Streamable HTTP). Relecta shows the settings for both.
+
 **What protects your work**
 
 - Projects are kept in Relecta's own storage, where other users of a Mac or Linux computer
@@ -67,7 +92,7 @@ Relecta contacts no server and has no accounts. It only writes to the folder you
 - Everything received is checked. Faulty files are ignored and
   mentioned, and a file that goes missing never deletes anything here.
 - Unshared work and private or unfinished texts exist **only on this computer**. Use *Project*, *Back up…* to
-  save everything in one file. That file holds your private texts too, and can be read by
+  save everything in one file. That file holds your private texts and an AI's suggestions too, and can be read by
   anyone who has it.
 
 - *Export to Word…* makes a Word document of the interpretations you choose, and of your codes, with quotes

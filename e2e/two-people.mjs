@@ -220,18 +220,16 @@ class Person {
       kind, css,
     );
   }
-  /** Right-click something in the list. */
+  /** Right-click something in the list. Not with the driver's own mouse, because after that it types no capitals. */
   async rightClick(css, text) {
-    const id = await this.find(css, text);
-    await this.call("POST", "/actions", {
-      actions: [{
-        type: "pointer", id: "mouse", parameters: { pointerType: "mouse" },
-        actions: [
-          { type: "pointerMove", duration: 50, x: 0, y: 0, origin: { [ELEMENT]: id } },
-          { type: "pointerDown", button: 2 }, { type: "pointerUp", button: 2 },
-        ],
-      }],
-    });
+    await this.steady(async () =>
+      this.run(
+        `const { left, top } = arguments[0].getBoundingClientRect();
+         arguments[0].dispatchEvent(new MouseEvent("contextmenu", {
+           bubbles: true, cancelable: true, button: 2, clientX: left + 20, clientY: top + 10 }));`,
+        { [ELEMENT]: await this.find(css, text) },
+      ),
+    );
   }
   /** Open something from the list, which narrow screens hide. */
   async open(css, text) {
@@ -320,6 +318,38 @@ const inFolder = (p) =>
     .filter((f) => f.isFile())
     .map((f) => readFileSync(join(f.parentPath, f.name), "utf8"))
     .join("\n");
+/** Ask Relecta something, as an AI assistant does that connects to an address. */
+async function ask({ url, headers }, method, params, other = {}) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers, ...other },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  return res.ok ? (await res.json()).result : res.status;
+}
+/** The same for an assistant that starts a program. */
+async function askProgram({ command, args, env }, ...calls) {
+  const program = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "ignore"] });
+  const hello = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } };
+  const lines = [
+    { id: 0, method: "initialize", params: hello },
+    { method: "notifications/initialized" },
+    ...calls.map(([method, params], i) => ({ id: i + 1, method, params })),
+  ];
+  for (const line of lines) program.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...line }) + "\n");
+  const results = [];
+  let text = "";
+  for await (const part of program.stdout) {
+    text += part;
+    const done = text.split("\n");
+    text = done.pop();
+    for (const { id, result } of done.map((l) => JSON.parse(l))) results[id] = result;
+    if (calls.every((_, i) => results[i + 1])) break;
+  }
+  program.stdin.end();
+  program.kill();
+  return results.slice(1);
+}
 const textOf = (p) =>
   p.run(`return [...document.querySelectorAll("#writing .cm-line")].map((l) => l.innerText.replace(/[\\n\\u200b]/g, "")).join("\\n")`);
 
@@ -943,7 +973,83 @@ try {
   await ana.find("#writing", "Are they too quick?");
   await ana.open(".codes button", "Safety");
   assert.equal(await ana.run("return document.querySelector('#definition').value"), "");
+
+  // She lets an AI assistant read the project. Nobody can before that.
+  await ana.menu("project", "AI assistant…");
+  await ana.find("dialog .warning", "goes to the AI model");
+  await ana.shot("40-assistant-warning");
+  await ana.click("#allow-assistant");
+  const settings = async () => {
+    await ana.find("#assistant-settings");
+    return JSON.parse(await ana.run("return document.querySelector('#assistant-settings').value")).mcpServers.relecta;
+  };
+  const program = await settings();
+  await ana.shot("41-assistant-settings");
+  await ana.click("dialog .tabs button", "address");
+  const address = await settings();
+  await ana.click("#assistant-close");
+  await ana.find("#assistant-on", "Assistant can read");
+  // Only with the key, and never from a web page.
+  assert.equal(await ask({ url: address.url }, "tools/list"), 401);
+  assert.equal(await ask({ url: address.url, headers: { Authorization: "Bearer 0" } }, "tools/list"), 401);
+  assert.equal(await ask(address, "tools/list", {}, { Origin: "http://127.0.0.1" }), 403);
+  assert.equal((await ask(address, "tools/list")).tools.length, 7);
+  const call = async (name, takes) => {
+    const { content, isError } = await ask(address, "tools/call", { name, arguments: takes });
+    return isError ? content[0].text : JSON.parse(content[0].text);
+  };
+  const book = await call("read_codebook", {});
+  const listed = await call("list_project", {});
+  assert(book.codes.some((c) => c.name === "Safety") && listed.sources.some((s) => s.title === "Interview 1"));
+  for (const said of [listed, await call("search_project", { words: "doubts" }), await call("search_project", { words: "too quick" })]) {
+    assert(!/doubts|too quick/i.test(JSON.stringify(said)));
+  }
+  const codings = [
+    { quote: "The staff were", code: "Safety", why: "She looks at them first" },
+    { quote: "changed things", new_code: { name: "Turning points", definition: "When something changes", why_no_existing_code_fits: "None is about change" } },
+    { quote: "never said", code: "Safety" },
+  ];
+  assert.match(await call("suggest_codings", { source: "Interview 1", codebook_version: "old", codings }), /has changed/);
+  await ana.open(".sources button", "Interview 1");
+  const [tools, suggested] = await askProgram(
+    program,
+    ["tools/list", {}],
+    ["tools/call", { name: "suggest_codings", arguments: { source: "Interview 1", codebook_version: book.version, codings } }],
+  );
+  assert.equal(tools.tools.length, 7);
+  assert.deepEqual(JSON.parse(suggested.content[0].text).results.map((r) => r.result), ["suggested", "suggested", "refused"]);
+
+  // They appear by themselves, and count only once she accepts them.
+  await ana.find("#suggested-here", "2 suggestions");
+  await ana.click("mark.suggested", "The staff");
+  await ana.find("aside .offered", "She looks at them first");
+  await ana.shot("42-suggested");
+  await ana.click("aside .accept");
+  await ana.find("aside li small", "Ana, suggested by an AI");
+  await ana.click("#suggestions");
+  await ana.click(".from-source button", "Accept all");
+  await ana.find("#all-now:disabled");
+  await ana.click("dialog button", "Cancel");
+  await ana.shot("43-suggestions");
+  await ana.click(".proposed button.primary", "Add this code");
+  await ana.click(".from-source .accept");
+  await ana.find(".suggestions", "Nothing is waiting");
+  await ana.open(".codes button", "Turning points");
+  await ana.find(".code-view .passages", "suggested by an AI");
+  // It ends when she turns it off, and the settings stay the same.
+  await ana.click("#assistant-on");
+  await ana.click("#stop-assistant");
+  await ana.click("dialog button", "Cancel");
+  await assert.rejects(ask(address, "tools/list"));
+  const [off] = await askProgram(program, ["tools/call", { name: "read_codebook", arguments: {} }]);
+  assert(off.isError && off.content[0].text.includes("turn on access"));
+  await ana.menu("project", "AI assistant…");
+  await ana.click("#allow-assistant");
+  assert.deepEqual(await settings(), program);
+  await ana.click("#assistant-close");
   await ana.menu("project", "Close project");
+  await ana.find(".recent");
+  await assert.rejects(ask(address, "tools/list"));
 
   // Ben can remove his copy, because everything in it is shared.
   await ben.menu("project", "Close project");
@@ -966,6 +1072,10 @@ try {
   await cy.type("#pick-code", "Barriers\uE007");
   await cy.find("mark", "closed");
   assert(!(await cy.run("return Boolean(document.querySelector('#share'))")));
+  await cy.click("#project-menu");
+  await cy.find(".menu-items button", "Back up");
+  assert(!(await cy.run("return Boolean(document.querySelector('#assistant'))")));
+  await cy.click("#project-menu");
   // Field notes too.
   await cy.open("[aria-label='Write a field note']");
   await cy.type("#note-title", "First visit");
