@@ -90,13 +90,17 @@ export function usePdf(load: () => Promise<Uint8Array | null>, on: unknown[]) {
  * All pages of a PDF below each other. `paint` is called for each page once its words
  * are there, and again whenever a different `paint` is given.
  */
-export function PdfPages(props: { pdf: PDFDocumentProxy; paint: (layer: Layer) => void }) {
-  const { pdf, paint } = props;
+export function PdfPages(props: {
+  pdf: PDFDocumentProxy;
+  paint: (layer: Layer) => void;
+  /** One of `ZOOMS`, as chosen in the footer. */
+  zoom: number;
+}) {
+  const { pdf, paint, zoom } = props;
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<PDFPageProxy[]>([]);
   const [failed, setFailed] = useState(false);
   const [room, setRoom] = useState(0);
-  const [zoom, setZoom] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -144,14 +148,6 @@ export function PdfPages(props: { pdf: PDFDocumentProxy; paint: (layer: Layer) =
 
   return (
     <>
-      <div className="zoom">
-        <button aria-label="Smaller" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
-          −
-        </button>
-        <button aria-label="Larger" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>
-          +
-        </button>
-      </div>
       {failed && <p className="error">A page of this PDF can't be read. It may be damaged.</p>}
       <div className="pages" ref={box}>
         {room > 0 &&
@@ -160,6 +156,21 @@ export function PdfPages(props: { pdf: PDFDocumentProxy; paint: (layer: Layer) =
           ))}
       </div>
     </>
+  );
+}
+
+/** Below the pages, where it covers none of them. */
+export function PagesFooter(props: { zoom: number; onZoom: (zoom: number) => void }) {
+  const { zoom, onZoom } = props;
+  return (
+    <footer className="zoom">
+      <button aria-label="Smaller" disabled={zoom === 0} onClick={() => onZoom(zoom - 1)}>
+        −
+      </button>
+      <button aria-label="Larger" disabled={zoom === ZOOMS.length - 1} onClick={() => onZoom(zoom + 1)}>
+        +
+      </button>
+    </footer>
   );
 }
 

@@ -708,7 +708,7 @@ try {
   await ana.find(".interpreted li:nth-child(3)", "I hear anger here.");
 
   // Ana writes down what she thinks is going on, starting from a passage.
-  await ana.click(".paper h1");
+  await ana.click(".about h1");
   await ana.select("I never felt safe there.");
   await ana.click(".interpret-this");
   await ana.find("#add-evidence:disabled");
@@ -815,7 +815,7 @@ try {
   assert.equal(await ben.run("return document.querySelectorAll('mark[data-ids]').length"), 0);
   await ben.share();
   // Now that it is shared, it stays as it is.
-  await ben.find(".paper:not(:has(#reopen))");
+  await ben.find(".about:not(:has(#reopen))");
   await carry(ben, ana);
   await ana.open(".field-notes button", "The waiting room");
   await ana.select("Nobody looks up when a name is called.");

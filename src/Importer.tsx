@@ -3,7 +3,7 @@ import { findAll } from "./align";
 import type { Run } from "./App";
 import { api, problem, type Snapshot } from "./api";
 import { EXTRACTOR, readPdf, type Read } from "./pdf";
-import { dress, PdfPages, usePdf, type Layer } from "./PdfPages";
+import { dress, PagesFooter, PdfPages, usePdf, type Layer } from "./PdfPages";
 
 /** Look at a PDF, and check it for names, before it is added. */
 export function Importer(props: {
@@ -23,6 +23,7 @@ export function Importer(props: {
   const [title, setTitle] = useState(file.name.replace(/\.pdf$/i, ""));
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState(0);
   const view = useRef<HTMLElement>(null);
 
   const { pdf, error } = usePdf(async () => {
@@ -193,7 +194,8 @@ export function Importer(props: {
           </>
         )}
       </div>
-      <article className="paper" ref={view}>{pdf && <PdfPages pdf={pdf} paint={paint} />}</article>
+      <article className="paper" ref={view}>{pdf && <PdfPages pdf={pdf} paint={paint} zoom={zoom} />}</article>
+      {pdf && <PagesFooter zoom={zoom} onZoom={setZoom} />}
     </div>
   );
 }

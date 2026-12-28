@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { alignPage, isFound, passageOf, runsOn, type Aligned } from "./align";
 import type { Run } from "./App";
@@ -10,7 +10,7 @@ import { addBlock, mentionedIn, quoteBlock, quotedPassages, type Quoted } from "
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
-import { dress, PdfPages, selectedOn, signs, usePdf, type Layer } from "./PdfPages";
+import { dress, PagesFooter, PdfPages, selectedOn, signs, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
 import { forgetAbout } from "./typed";
 import { Dialog } from "./ui";
@@ -79,6 +79,8 @@ export function Reader(props: {
   codings: Coding[];
   evidence: Evidence[];
   run: Run;
+  /** Buttons to go beside the title. */
+  tools: ReactNode;
   /** The sidebar about a passage. */
   details: SideBar;
   /** Quote straight into what is open beside this. */
@@ -96,6 +98,7 @@ export function Reader(props: {
   // The passage being read closely, which may not be marked yet.
   const [focus, setFocus] = useState<{ start: number; end: number } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [zoom, setZoom] = useState(0);
   /** Where one is below the other, the details are behind what is being written. */
   const [behind, setBehind] = useState(false);
   const [asking, setAsking] = useState<"remove" | "reopen" | null>(null);
@@ -414,189 +417,199 @@ export function Reader(props: {
     shown.includes(r.id) || (r.start === focus?.start && r.end === focus.end);
 
   return (
-    <div className={props.details.open ? "reader" : "reader details-closed"} style={props.details.style}>
-      <article
-        className="paper"
-        // Clicking beside a passage leaves it. What was being written about it is kept.
-        onClick={(e) => {
-          if (!(e.target as Element).closest("mark[data-ids], button")) leave();
-        }}
-      >
-        <h1>{source.title}</h1>
-        <MentionedIn by={mentionedIn(snap.interpretations, "source", source.id)} onOpen={props.onOpen} />
-        {snap.unsent.includes(source.id) && (
-          <p className="unsent">
-            Not shared yet.{" "}
-            {source.note && (
-              <button id="reopen" onClick={() => (marked ? setAsking("reopen") : void reopen())}>
-                Go on writing{marked && "…"}
-              </button>
-            )}{" "}
-            <button onClick={() => setAsking("remove")}>{source.note ? "Delete field note…" : "Remove source…"}</button>
-          </p>
+    <>
+      <header className="pane-head about" onClick={(e) => !(e.target as Element).closest("button, select") && leave()}>
+        <div>
+          <h1>{source.title}</h1>
+          <MentionedIn by={mentionedIn(snap.interpretations, "source", source.id)} onOpen={props.onOpen} />
+          {snap.unsent.includes(source.id) && (
+            <p className="unsent">
+              Not shared yet.{" "}
+              {source.note && (
+                <button id="reopen" onClick={() => (marked ? setAsking("reopen") : void reopen())}>
+                  Go on writing{marked && "…"}
+                </button>
+              )}{" "}
+              <button onClick={() => setAsking("remove")}>{source.note ? "Delete field note…" : "Remove source…"}</button>
+            </p>
+          )}
+        </div>
+        {props.tools}
+      </header>
+      <div className={props.details.open ? "reader" : "reader details-closed"} style={props.details.style}>
+        <div className="sheet">
+          <article
+            className="paper"
+            // Clicking beside a passage leaves it. What was being written about it is kept.
+            onClick={(e) => {
+              if (!(e.target as Element).closest("mark[data-ids], button")) leave();
+            }}
+          >
+            {error && <p className="error" role="alert">{error}</p>}
+            {!arrived && (
+              <p className="warning">
+                The PDF isn't on this computer yet, or was damaged. It appears here as soon as it arrives from the shared folder.
+              </p>
+            )}
+            <div
+              className="text"
+              ref={body}
+              onPointerDown={(e) => (pointer.current = e.pointerType)}
+              onMouseUp={() => {
+                if (pointer.current === "mouse") pick(selected(body.current, text, sheets.current));
+              }}
+              onClick={(e) => show(e.target)}
+              onKeyDown={(e) => e.key === "Enter" && show(e.target)}
+            >
+              {pdf && <PdfPages pdf={pdf} paint={paint} zoom={zoom} />}
+            </div>
+          </article>
+          {pdf && <PagesFooter zoom={zoom} onZoom={setZoom} />}
+        </div>
+        {passage && props.writing !== undefined && (
+          <div className="tabs pages-of halves" role="group" aria-label="Below the source">
+            <button aria-pressed={!behind} onClick={() => setBehind(false)}>
+              This passage
+            </button>
+            <button aria-pressed={behind} title={props.writing} onClick={() => setBehind(true)}>
+              {props.writing}
+            </button>
+          </div>
         )}
-        {error && <p className="error" role="alert">{error}</p>}
-        {!arrived && (
-          <p className="warning">
-            The PDF isn't on this computer yet, or was damaged. It appears here as soon as it arrives from the shared folder.
-          </p>
-        )}
-        <div
-          className="text"
-          ref={body}
-          onPointerDown={(e) => (pointer.current = e.pointerType)}
-          onMouseUp={() => {
-            if (pointer.current === "mouse") pick(selected(body.current, text, sheets.current));
-          }}
-          onClick={(e) => show(e.target)}
-          onKeyDown={(e) => e.key === "Enter" && show(e.target)}
+        <aside
+          id="passage-details"
+          aria-label="About this passage"
+          className={passage ? (behind ? "has-details behind" : "has-details") : undefined}
         >
-          {pdf && <PdfPages pdf={pdf} paint={paint} />}
-        </div>
-      </article>
-      {passage && props.writing !== undefined && (
-        <div className="tabs pages-of halves" role="group" aria-label="Below the source">
-          <button aria-pressed={!behind} onClick={() => setBehind(false)}>
-            This passage
-          </button>
-          <button aria-pressed={behind} title={props.writing} onClick={() => setBehind(true)}>
-            {props.writing}
-          </button>
-        </div>
-      )}
-      <aside
-        id="passage-details"
-        aria-label="About this passage"
-        className={passage ? (behind ? "has-details behind" : "has-details") : undefined}
-      >
-        {!passage ? (
-          <p className="hint">
-            Select words to interpret, code or quote them. Click a marked passage to return to it.
-          </p>
-        ) : (
-          <>
-          <button className="close-details" onClick={leave}>
-            Close
-          </button>
-          <PassagePanel
-            key={`${passage.start}-${passage.end}`}
-            source={source.id}
-            passage={passage}
-            evidence={evidence.filter(isHere)}
-            adding={adding}
-            onAdding={setAdding}
-            snap={snap}
-            run={run}
-            onSnap={onSnap}
-            onOpen={props.onOpen}
-          />
-          {details.length > 0 && <h2>Codes</h2>}
-          <ul>
-            {details.map((c) => (
-              <li key={c.id}>
-                <span className="dot" style={{ background: colours.get(c.code) }} />
-                <div>
-                  <strong>{snap.codes.find((x) => x.id === c.code)?.name ?? "Unknown code"}</strong>
-                  <small>{snap.coders.find((x) => x.id === c.coder)?.name ?? "Unknown"}</small>
-                  <q>{c.quote}</q>
-                  {c.coder === snap.me && (
-                    <button
-                      onClick={async () => {
-                        const next = await run(() => api.removeCoding(c.id));
-                        if (next) onSnap(next);
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {quotes.length > 0 && (
+          {!passage ? (
+            <p className="hint">
+              Select words to interpret, code or quote them. Click a marked passage to return to it.
+            </p>
+          ) : (
             <>
-              <h2>Quoted in</h2>
-              <ul className="quoted-in">
-                {quotes.map((q) => (
-                  <li key={`${q.by.id}:${q.start}-${q.end}`}>
-                    <button onClick={() => props.onOpen(q.by.id)}>{q.by.title}</button>
-                  </li>
-                ))}
-              </ul>
+            <button className="close-details" onClick={leave}>
+              Close
+            </button>
+            <PassagePanel
+              key={`${passage.start}-${passage.end}`}
+              source={source.id}
+              passage={passage}
+              evidence={evidence.filter(isHere)}
+              adding={adding}
+              onAdding={setAdding}
+              snap={snap}
+              run={run}
+              onSnap={onSnap}
+              onOpen={props.onOpen}
+            />
+            {details.length > 0 && <h2>Codes</h2>}
+            <ul>
+              {details.map((c) => (
+                <li key={c.id}>
+                  <span className="dot" style={{ background: colours.get(c.code) }} />
+                  <div>
+                    <strong>{snap.codes.find((x) => x.id === c.code)?.name ?? "Unknown code"}</strong>
+                    <small>{snap.coders.find((x) => x.id === c.coder)?.name ?? "Unknown"}</small>
+                    <q>{c.quote}</q>
+                    {c.coder === snap.me && (
+                      <button
+                        onClick={async () => {
+                          const next = await run(() => api.removeCoding(c.id));
+                          if (next) onSnap(next);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {quotes.length > 0 && (
+              <>
+                <h2>Quoted in</h2>
+                <ul className="quoted-in">
+                  {quotes.map((q) => (
+                    <li key={`${q.by.id}:${q.start}-${q.end}`}>
+                      <button onClick={() => props.onOpen(q.by.id)}>{q.by.title}</button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             </>
           )}
-          </>
+        </aside>
+        {props.details.open && <Resizer side="right" label="Width of the details" {...props.details.resizer} />}
+        {asking === "reopen" && (
+          <Dialog title="Go on writing?" onClose={() => setAsking(null)}>
+            <p>
+              Its text may change, so the codes and links to interpretations in it are taken away. Interpretations
+              that quote it keep the words they quoted.
+            </p>
+            <div className="actions">
+              <button onClick={() => setAsking(null)}>Leave it as it is</button>
+              <button className="danger" id="reopen-now" onClick={reopen}>
+                Go on writing
+              </button>
+            </div>
+          </Dialog>
         )}
-      </aside>
-      {props.details.open && <Resizer side="right" label="Width of the details" {...props.details.resizer} />}
-      {asking === "reopen" && (
-        <Dialog title="Go on writing?" onClose={() => setAsking(null)}>
-          <p>
-            Its text may change, so the codes and links to interpretations in it are taken away. Interpretations
-            that quote it keep the words they quoted.
-          </p>
-          <div className="actions">
-            <button onClick={() => setAsking(null)}>Leave it as it is</button>
-            <button className="danger" id="reopen-now" onClick={reopen}>
-              Go on writing
-            </button>
+        {asking === "remove" && (
+          <Dialog title={`Remove “${source.title}”?`} onClose={() => setAsking(null)}>
+            <p>
+              {source.note ? "The field note" : "The PDF"}, with all codes and links to interpretations in it, is deleted
+              from this computer for good. Interpretations that quote it keep the words they quoted, so check those too.
+            </p>
+            <div className="actions">
+              <button onClick={() => setAsking(null)}>Keep it</button>
+              <button
+                className="danger"
+                onClick={async () => {
+                  const next = await run(() => api.removeSource(source.id));
+                  setAsking(null);
+                  if (next) forgetAbout(source.id);
+                  if (next) onSnap(next);
+                }}
+              >
+                {source.note ? "Delete field note" : "Remove source"}
+              </button>
+            </div>
+          </Dialog>
+        )}
+        {quotedIn && (
+          <div className="toast" role="status">
+            <span>Quoted in “{quotedIn.title}”</span>
+            <button onClick={() => props.onOpen(quotedIn.id)}>Open</button>
+            <button onClick={() => setQuotedIn(null)}>Dismiss</button>
           </div>
-        </Dialog>
-      )}
-      {asking === "remove" && (
-        <Dialog title={`Remove “${source.title}”?`} onClose={() => setAsking(null)}>
-          <p>
-            {source.note ? "The field note" : "The PDF"}, with all codes and links to interpretations in it, is deleted
-            from this computer for good. Interpretations that quote it keep the words they quoted, so check those too.
-          </p>
-          <div className="actions">
-            <button onClick={() => setAsking(null)}>Keep it</button>
-            <button
-              className="danger"
-              onClick={async () => {
-                const next = await run(() => api.removeSource(source.id));
-                setAsking(null);
-                if (next) forgetAbout(source.id);
-                if (next) onSnap(next);
-              }}
-            >
-              {source.note ? "Delete field note" : "Remove source"}
-            </button>
+        )}
+        {unknown && !picked && (
+          <div className="toast" role="status">
+            <span>That can't be coded. Relecta took it for a header, footer or page number.</span>
+            <button onClick={() => setUnknown(false)}>Dismiss</button>
           </div>
-        </Dialog>
-      )}
-      {quotedIn && (
-        <div className="toast" role="status">
-          <span>Quoted in “{quotedIn.title}”</span>
-          <button onClick={() => props.onOpen(quotedIn.id)}>Open</button>
-          <button onClick={() => setQuotedIn(null)}>Dismiss</button>
-        </div>
-      )}
-      {unknown && !picked && (
-        <div className="toast" role="status">
-          <span>That can't be coded. Relecta took it for a header, footer or page number.</span>
-          <button onClick={() => setUnknown(false)}>Dismiss</button>
-        </div>
-      )}
-      {touched && !picked && (
-        <button
-          className="primary code-this"
-          // Before the tap clears the selection.
-          onPointerDown={(e) => {
-            e.preventDefault();
-            // Or the picker takes this for a tap outside it, and closes.
-            e.stopPropagation();
-            pick(touched);
-          }}
-          onClick={() => pick(touched)}
-        >
-          Use this passage
-        </button>
-      )}
-      {picked && (
-        <CodePicker snap={snap} at={picked} touch={pointer.current !== "mouse"} onPick={apply} onQuote={quote} onQuoteHere={props.quoteBeside && quoteHere} onRead={read} onClose={() => setPicked(null)} />
-      )}
-    </div>
+        )}
+        {touched && !picked && (
+          <button
+            className="primary code-this"
+            // Before the tap clears the selection.
+            onPointerDown={(e) => {
+              e.preventDefault();
+              // Or the picker takes this for a tap outside it, and closes.
+              e.stopPropagation();
+              pick(touched);
+            }}
+            onClick={() => pick(touched)}
+          >
+            Use this passage
+          </button>
+        )}
+        {picked && (
+          <CodePicker snap={snap} at={picked} touch={pointer.current !== "mouse"} onPick={apply} onQuote={quote} onQuoteHere={props.quoteBeside && quoteHere} onRead={read} onClose={() => setPicked(null)} />
+        )}
+      </div>
+    </>
   );
 }
 

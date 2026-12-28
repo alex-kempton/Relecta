@@ -168,10 +168,14 @@ main { grid-area: main; overflow: hidden; background: var(--paper); border-left:
 .pane > .reader, .pane > .writing { flex: 1; min-height: 0; }
 .pane-head { flex: none; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 12px 0; }
 .pane-head select { width: auto; max-width: 220px; }
+.pane-head > :is(button, select) { flex: none; }
+.about { align-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.about > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-height: 32px; }
+.about h1 { font: 600 18px/1.3 var(--read); overflow-wrap: anywhere; }
 main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
 .split .pane + .pane { border-left: 1px solid var(--line); }
 .split .writing { padding: 12px 24px 24px; }
-.split article { padding: 12px 16px 80px; }
+.split article { padding: 12px 16px; }
 
 /* Writing */
 .writing { height: 100%; padding: 28px 40px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
@@ -211,18 +215,16 @@ main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minma
 .cm-tooltip .cm-completionMatchedText { text-decoration: none; font-weight: 600; }
 .insert-link { align-self: flex-start; }
 .mentioned { color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-article .mentioned { margin: -8px 0 20px; }
 .mentioned button { color: var(--accent); padding: 2px 9px; }
 
 /* Reader */
 .reader { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(var(--details-width), 40vw); height: 100%; }
-article { overflow: auto; padding: 24px 28px 80px; }
-article h1 { font: 600 24px/1.25 var(--read); max-width: 34em; margin-bottom: 20px; }
+.sheet { min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+article { overflow: auto; padding: 18px 28px; }
 /* The pages of a PDF, with their words as invisible text on top */
 article.paper { background: #dfe4e0; }
-.paper .zoom { position: sticky; z-index: 3; top: 0; float: right; display: flex; gap: 4px; }
-.zoom button { width: 32px; padding: 3px 0; box-shadow: 0 1px 4px rgb(31 42 40 / 0.2); }
-.pages { clear: both; padding-top: 10px; }
+.zoom { display: flex; justify-content: flex-end; gap: 4px; padding: 5px 12px; background: var(--paper); border-top: 1px solid var(--line); }
+.zoom button { width: 32px; padding: 2px 0; }
 .page { position: relative; margin: 0 auto 34px; background: #fff; box-shadow: 0 1px 5px rgb(31 42 40 / 0.25); --scale-round-x: 1px; --scale-round-y: 1px; }
 /* Drawn by CSS so that page numbers are never part of a selection. */
 .page::after { content: "p. " attr(data-page); position: absolute; top: 100%; left: 0; font: 11px/26px var(--ui); color: var(--muted); }
@@ -347,7 +349,7 @@ aside .interpreted li { display: grid; grid-template-columns: minmax(0, 1fr); ga
 .read-text blockquote { margin: 0 0 12px; padding-left: 14px; border-left: 3px solid #aebdb7; color: #37443f; }
 
 /* Importer */
-.importer { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: var(--ground); }
+.importer { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; background: var(--ground); }
 .importer header { display: flex; gap: 10px; align-items: center; padding: 9px 16px; }
 .importer header { background: var(--paper); border-bottom: 1px solid var(--line); }
 .title { display: flex; gap: 8px; align-items: center; width: 320px; }
@@ -377,7 +379,7 @@ section.conflict { margin: 0; }
 .privacy { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .privacy .folder-choice { color: var(--muted); }
 .earlier { border-top: 1px solid var(--line); padding-top: 12px; }
-.unsent { color: var(--muted); margin-bottom: 14px; }
+.unsent { color: var(--muted); }
 .kept span { flex: 1; }
 .waiting { display: grid; gap: 8px; }
 .waiting span { flex: 1; }

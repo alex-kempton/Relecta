@@ -416,44 +416,6 @@ export function App() {
       <main className={split ? "split" : undefined}>
         {source && (
           <div className="pane" key="source">
-            <div className="pane-head">
-              {split ? (
-                <button
-                  id="close-source"
-                  onClick={() => interpretation && setView({ kind: "interpretation", id: interpretation.id })}
-                >
-                  Close source
-                </button>
-              ) : (
-                <select
-                  id="write-beside"
-                  aria-label="Write alongside this source"
-                  value=""
-                  onChange={({ target: { value } }) =>
-                    value === "new" ? void writeBeside() : openBeside(value)
-                  }
-                >
-                  <option value="" disabled>
-                    Write alongside…
-                  </option>
-                  <option value="new">New interpretation</option>
-                  {snap.interpretations.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {!split && (
-                <SideBarToggle
-                  side="right"
-                  what="details"
-                  controls="passage-details"
-                  open={details.open}
-                  onToggle={details.setOpen}
-                />
-              )}
-            </div>
             <Reader
               key={source.id}
               source={source}
@@ -465,6 +427,46 @@ export function App() {
               evidence={evidence.filter((e) => e.source === source.id)}
               run={run}
               details={details}
+              tools={
+                <>
+                  {split ? (
+                    <button
+                      id="close-source"
+                      onClick={() => interpretation && setView({ kind: "interpretation", id: interpretation.id })}
+                    >
+                      Close source
+                    </button>
+                  ) : (
+                    <select
+                      id="write-beside"
+                      aria-label="Write alongside this source"
+                      value=""
+                      onChange={({ target: { value } }) =>
+                        value === "new" ? void writeBeside() : openBeside(value)
+                      }
+                    >
+                      <option value="" disabled>
+                        Write alongside…
+                      </option>
+                      <option value="new">New interpretation</option>
+                      {snap.interpretations.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {!split && (
+                    <SideBarToggle
+                      side="right"
+                      what="details"
+                      controls="passage-details"
+                      open={details.open}
+                      onToggle={details.setOpen}
+                    />
+                  )}
+                </>
+              }
               writing={split && interpretation ? interpretation.title : undefined}
               quoteBeside={
                 split
