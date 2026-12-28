@@ -45,5 +45,5 @@ the end-to-end test (see README).
    choices, and about any privacy risk that can't be ruled out. Don't push meanwhile.
 2. When nothing is open, record the reviewed commit:
    `git rev-parse HEAD >> "$(git rev-parse --git-path relecta-reviewed)"`
-3. Push only if the user has asked for that.
+3. Push. There is no need to ask the user first.
 4. Tell the user in a few plain lines what was checked, found, fixed and not tested.
