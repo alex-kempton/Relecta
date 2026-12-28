@@ -4,6 +4,7 @@ import type { Run } from "./App";
 import { api, problem, type Coding, type Evidence, type Snapshot, type Source } from "./api";
 import { flatten, nextColour } from "./CodeTree";
 import { mentionedIn, quotedPassages, type Quoted } from "./links";
+import { selectByMouse } from "./dragging";
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
@@ -288,6 +289,8 @@ export function Reader(props: {
     window.getSelection()?.removeAllRanges();
   };
 
+  const take = () => pick(selected(body.current, text, sheets.current));
+
   const apply = async (code: string | { create: string }) => {
     if (!picked) return;
     const { start, end } = picked;
@@ -394,9 +397,11 @@ export function Reader(props: {
               className="text"
               ref={body}
               onPointerDown={(e) => (pointer.current = e.pointerType)}
-              onMouseUp={() => {
-                if (pointer.current === "mouse") pick(selected(body.current, text, sheets.current));
+              onMouseDown={(e) => {
+                if (pointer.current === "mouse") selectByMouse(e.nativeEvent, () => [...sheets.current.values()].map((s) => s.layer), take);
               }}
+              // A double click. Dragging may also end beside the pages.
+              onMouseUp={() => pointer.current === "mouse" && take()}
               onClick={(e) => show(e.target)}
               onKeyDown={(e) => e.key === "Enter" && show(e.target)}
             >
