@@ -2,8 +2,8 @@
 
 An app for Mac, Linux and iPad for interpreting qualitative texts together. It was called Strand until December 2026.
 
-- **Add PDFs**, and read, code and quote right on their pages. Colleagues get exactly the
-  same file.
+- **Add PDFs** by dropping them on the window or choosing them, one or many
+  at once. Read, code and quote right on their pages. Colleagues get exactly the same file.
 - **Write field notes** in Relecta. A draft stays on your computer. When you finish it, it
   becomes a PDF that you can code, quote and link like any other source.
 - **Write interpretations**, with their passages or the source beside you. They can say what

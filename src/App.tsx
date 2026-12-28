@@ -8,6 +8,7 @@ import { Waiting, waiting } from "./Decisions";
 import { Importer } from "./Importer";
 import { InterpretationView, NewInterpretation } from "./InterpretationView";
 import type { Target } from "./links";
+import { DropZone, useFileDrag } from "./DropZone";
 import { ExportDialog } from "./ExportDialog";
 import { FieldNotes, Interpretations } from "./Lists";
 import { NoteView } from "./NoteView";
@@ -30,7 +31,8 @@ export type View =
   | { kind: "new" }
   // A field note being written.
   | { kind: "note"; id: string }
-  | { kind: "import"; file: File }
+  // PDFs being checked one after the other. `added` is the last one that became a source.
+  | { kind: "import"; files: File[]; now: number; added?: string }
   | null;
 
 /** Run something that may fail; failures are shown to the user. */
@@ -54,6 +56,7 @@ export function App() {
   /** Being exported: everything, or to begin with just one interpretation. */
   const [exporting, setExporting] = useState<{ only: string | null } | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
+  const dragging = useFileDrag();
 
   const run: Run = useCallback(async (work) => {
     setError(null);
@@ -243,17 +246,30 @@ export function App() {
   const codings = coder ? snap.codings.filter((c) => c.coder === coder) : snap.codings;
   const evidence = coder ? snap.evidence.filter((e) => e.coder === coder) : snap.evidence;
 
+  const addFiles = (files: File[]) => go({ kind: "import", files, now: 0 });
+
   if (view?.kind === "import") {
+    const { files, now } = view;
+    const end = (added: string | undefined) => setView(added ? { kind: "source", id: added } : null);
+    const next = (added: string | undefined) => {
+      setError(null);
+      if (now + 1 < files.length) setView({ kind: "import", files, now: now + 1, added });
+      else end(added);
+    };
     return (
       <>
         {alert}
         <Importer
-          file={view.file}
+          key={now}
+          file={files[now]!}
+          number={now + 1}
+          of={files.length}
           run={run}
-          onCancel={() => setView(null)}
-          onAdded={(id, next) => {
-            setSnap(next);
-            setView({ kind: "source", id });
+          onCancel={() => end(view.added)}
+          onSkip={() => next(view.added)}
+          onAdded={(id, after) => {
+            setSnap(after);
+            next(id);
           }}
         />
       </>
@@ -264,7 +280,7 @@ export function App() {
     <div className={list.open ? "app" : "app list-closed"} style={list.style}>
       {alert}
       <header>
-        <SideBarToggle side="left" what="list" controls="project-list" open={list.open} onToggle={list.setOpen} />
+        <SideBarToggle side="left" what="list" words controls="project-list" open={list.open} onToggle={list.setOpen} />
         <strong className="project-name">{snap.name}</strong>
         <label>
           Work by{" "}
@@ -351,19 +367,8 @@ export function App() {
           <section>
             <div className="section-head">
               <h2>Sources</h2>
-              <label className="file-button plus" title="Add a source">
-                +
-                <input
-                  type="file"
-                  aria-label="Add a source: a PDF"
-                  accept=".pdf,application/pdf"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) go({ kind: "import", file });
-                  }}
-                />
-              </label>
             </div>
+            <DropZone onFiles={addFiles} />
             <ul className="sources">
               {snap.sources.filter((s) => !s.note).map((s) => (
                 <li key={s.id}>
@@ -378,7 +383,7 @@ export function App() {
               ))}
             </ul>
             {snap.sources.every((s) => s.note) && (
-              <p className="hint">Add a PDF with text that can be selected. Take out names first.</p>
+              <p className="hint">PDFs need text that can be selected. Take out names first.</p>
             )}
           </section>
           <FieldNotes
@@ -548,6 +553,8 @@ export function App() {
           <p className="empty">Choose a source to read, or an interpretation to write in.</p>
         )}
       </main>
+      {/* Hidden instead of taken away, because the files arrive a moment after the drop. */}
+      <DropZone large hidden={!dragging} onFiles={addFiles} />
 
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
       {dialog === "backup" && (

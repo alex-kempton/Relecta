@@ -7,7 +7,8 @@ import "./styles.css";
 // Words can still be dropped where one can write.
 for (const kind of ["dragover", "drop"] as const) {
   window.addEventListener(kind, (e) => {
-    if (e.defaultPrevented) return;
+    // Where files belong, they go to the file field by themselves.
+    if (e.defaultPrevented || (e.target instanceof Element && e.target.matches(".drop-zone input"))) return;
     const writable = e.target instanceof Element && e.target.closest("input, textarea, [contenteditable=true]");
     if (writable && !e.dataTransfer?.types.includes("Files")) return;
     e.preventDefault();

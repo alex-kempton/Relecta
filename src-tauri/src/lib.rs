@@ -508,6 +508,18 @@ fn menu(handle: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     Ok(menu)
 }
 
+/// The window only ever shows Relecta, whatever is dropped on it or pressed in it.
+fn stay<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("stay")
+        .on_navigation(|_, url| {
+            url.scheme() == "tauri"
+                || url.host_str() == Some("tauri.localhost")
+                // While developing, it comes from Vite, for an iPad by the computer's address.
+                || (tauri::is_dev() && url.port() == Some(5173))
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -526,6 +538,7 @@ pub fn run() {
     };
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(stay())
         .manage(Mutex::new(App::default()))
         .invoke_handler(tauri::generate_handler![
             home,

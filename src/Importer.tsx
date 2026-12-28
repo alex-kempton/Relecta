@@ -9,8 +9,13 @@ import { Dialog } from "./ui";
 /** Look at a PDF, and check it for names, before it is added. */
 export function Importer(props: {
   file: File;
+  /** Which one this is, if several were chosen at once. */
+  number: number;
+  of: number;
   run: Run;
   onCancel: () => void;
+  /** Go on with the next without adding this one. */
+  onSkip: () => void;
   onAdded: (id: string, snap: Snapshot) => void;
 }) {
   const { file, run } = props;
@@ -23,12 +28,16 @@ export function Importer(props: {
   const view = useRef<HTMLElement>(null);
 
   const { pdf, error } = usePdf(async () => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await file.arrayBuffer().then(
+      (b) => new Uint8Array(b),
+      () => {
+        throw new Error("This can't be read. If it is a folder, open it and drop the PDFs that are in it.");
+      },
+    );
     // PDFs may have a few stray bytes before their header.
     if (!new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")) {
       throw new Error("Relecta only takes PDFs. Save this file as a PDF first, then add that.");
     }
-    await api.holdFile(bytes);
     return bytes;
   }, [file]);
 
@@ -77,7 +86,17 @@ export function Importer(props: {
         </label>
         <small>Colleagues will see the title, so leave out participants' names.</small>
         <span className="spacer" />
-        <button onClick={props.onCancel}>Cancel</button>
+        {props.of > 1 && (
+          <span className="hint" id="which-file">
+            {props.number} of {props.of}
+          </span>
+        )}
+        <button onClick={props.onCancel}>{props.number < props.of ? "Cancel all" : "Cancel"}</button>
+        {props.number < props.of && (
+          <button id="skip-file" onClick={props.onSkip}>
+            Skip this one
+          </button>
+        )}
         <button
           className="primary"
           id="add-source"
@@ -165,7 +184,7 @@ export function Importer(props: {
         )}
       </div>
       <article className="paper" ref={view}>{pdf && <PdfPages pdf={pdf} paint={paint} />}</article>
-      {confirming && read && (
+      {confirming && read && pdf && (
         <Dialog title="Add this PDF?" onClose={() => setConfirming(false)}>
           <p>
             Once you share, everyone in the project gets this file as it is now, and it can't be taken back
@@ -180,7 +199,11 @@ export function Importer(props: {
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
-                const added = await run(() => api.addSource({ title, pages: read.pages, extractor: EXTRACTOR }));
+                const added = await run(async () => {
+                  // Exactly the file that was looked at, also if another was opened just before.
+                  await api.holdFile(await pdf.getData());
+                  return api.addSource({ title, pages: read.pages, extractor: EXTRACTOR });
+                });
                 setBusy(false);
                 setConfirming(false);
                 if (added) props.onAdded(...added);

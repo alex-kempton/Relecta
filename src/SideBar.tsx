@@ -97,6 +97,8 @@ export function SideBarToggle(props: {
   open: boolean;
   /** What is in it, as in "Hide …". */
   what: string;
+  /** Also say it on the button, where there is room. */
+  words?: boolean;
   controls: string;
   onToggle: (open: boolean) => void;
 }) {
@@ -104,7 +106,7 @@ export function SideBarToggle(props: {
   const label = `${open ? "Hide" : "Show"} ${props.what}`;
   return (
     <button
-      className={`toggle ${side}`}
+      className={`toggle ${side}${props.words ? " worded" : ""}`}
       title={label}
       aria-label={label}
       aria-expanded={open}
@@ -116,6 +118,7 @@ export function SideBarToggle(props: {
         {open && <rect x={side === "left" ? 0.7 : 11.3} y="0.7" width="6" height="12.6" rx="2" fill="currentColor" fillOpacity="0.25" stroke="none" />}
         <path d={side === "left" ? "M6.7 1v12" : "M11.3 1v12"} />
       </svg>
+      {props.words && <span className="words">{label}</span>}
     </button>
   );
 }

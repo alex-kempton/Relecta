@@ -9,9 +9,11 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const APP = resolve("target/debug/relecta");
 const shots = process.argv[2];
@@ -208,6 +210,16 @@ class Person {
     await this.click("#add-source:not(:disabled)");
     await this.click("#add-now");
     await this.find(".text .textLayer");
+  }
+  /** Begin or end dragging files. The system itself hands over the files, which can't be done from here. */
+  drag(kind, css) {
+    return this.run(
+      `const data = new DataTransfer();
+       data.items.add(new File(["x"], "x.pdf"));
+       document.querySelector(arguments[1]).dispatchEvent(
+         new DragEvent(arguments[0], { bubbles: true, cancelable: true, dataTransfer: data }))`,
+      kind, css,
+    );
   }
   /** Open something from the list, which narrow screens hide. */
   async open(css, text) {
@@ -980,6 +992,40 @@ try {
   await cy.click(".recent button", "On my own 1");
   await cy.open(".sources button", "Field notes");
   await cy.find("mark", "closed");
+
+  // Several files can be dropped at once, also while the list is hidden, and are checked one by one.
+  await cy.find("#project-list .drop-zone", "Drop PDFs here");
+  await cy.shot("34-drop-zone");
+  await cy.click(".toggle.left");
+  await cy.find("body:has(#project-list[hidden])");
+  await cy.drag("dragenter", "main");
+  await cy.find(".drop-zone.large", "Drop PDFs here");
+  await cy.shot("35-dropping");
+  await cy.type(".drop-zone.large input", [scan, named, pdf].join("\n"));
+  await cy.drag("drop", "body");
+  await cy.find("#which-file", "1 of 3");
+  await cy.find(".checks", "text recognition");
+  await cy.click("#skip-file");
+  await cy.find("#which-file", "2 of 3");
+  assert.equal(await cy.run("return document.querySelector('#title').value"), "Named");
+  await cy.shot("36-several");
+  await cy.click("#skip-file");
+  await cy.find("#which-file", "3 of 3");
+  await cy.click("#add-source:not(:disabled)");
+  await cy.click("#add-now");
+  await cy.find(".text .textLayer", "I never felt safe");
+  await cy.find("body:has(.drop-zone.large[hidden])");
+  // What was stored is the file that was checked, and only that one.
+  const kept = readdirSync(join(dir, "Cy", "data"), { recursive: true }).map((f) => basename(f));
+  const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+  assert(kept.includes(`${sha(pdf)}.pdf`) && !kept.includes(`${sha(named)}.pdf`));
+
+  // Nothing can open in place of the app.
+  for (const page of ["https://example.org/", "http://127.0.0.1:9/", pathToFileURL(pdf).href]) {
+    await cy.run("location.href = arguments[0]", page).catch(() => {});
+    await sleep(300);
+    assert.match(await cy.run("return location.href"), /^tauri:/);
+  }
 
   // A project from before is shown, but neither opened nor changed.
   const before = join(dir, "Cy/data/org.relecta.relecta/projects/before");

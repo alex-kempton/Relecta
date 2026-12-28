@@ -128,6 +128,19 @@ nav ul.dropping { outline: 2px dashed #3f8f83; outline-offset: 2px; border-radiu
 .folder-form { display: grid; gap: 16px; }
 .folder-choice select { width: auto; max-width: 260px; }
 .file-button { position: relative; overflow: hidden; }
+/* Where PDFs can be dropped */
+.drop-zone {
+  display: grid; place-items: center; text-align: center; white-space: normal; padding: 12px 10px;
+  border: 2px dashed var(--edge); border-radius: 8px; background: none; color: var(--muted);
+}
+.drop-zone u { color: var(--accent); }
+.drop-zone.over { border-style: solid; border-color: var(--accent); background: #d5e2dd; color: var(--ink); }
+.drop-zone.large {
+  grid-area: main; z-index: 6; margin: 16px; align-content: center; gap: 6px; border-width: 3px; border-radius: 14px;
+  border-color: var(--accent); background: rgb(238 241 238 / 0.96); color: var(--ink);
+}
+.drop-zone.large strong { font-size: 22px; }
+.drop-zone.large.over { background: #d5e2dd; }
 .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 nav li button {
   display: flex; gap: 8px; align-items: center; width: 100%; text-align: left;
@@ -142,6 +155,7 @@ main { grid-area: main; overflow: hidden; background: var(--paper); border-left:
 
 /* Sidebars */
 .toggle { flex: none; display: grid; place-items: center; padding: 0; width: 34px; min-height: 32px; color: var(--muted); }
+.toggle.worded { display: flex; gap: 7px; width: auto; padding: 0 10px; color: var(--ink); }
 .resizer { position: absolute; z-index: 4; inset: 0 auto 0 -5px; width: 9px; cursor: col-resize; touch-action: none; }
 .resizer.left { grid-area: main; }
 .resizer.right { grid-area: 1 / 2; }
@@ -408,7 +422,7 @@ button.danger { background: var(--warn); border-color: var(--warn); color: #fff;
   .close-details { display: block; margin: 0; float: right; }
   .app { grid-template-columns: 1fr; grid-template-areas: "head" "main"; }
   .app > nav { grid-area: main; z-index: 5; background: var(--ground); }
-  .importer header small { display: none; }
+  .importer header small, .toggle .words { display: none; }
 }
 @media (max-width: 850px) {
   main.split { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
