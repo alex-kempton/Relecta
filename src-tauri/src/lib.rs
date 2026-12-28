@@ -1,5 +1,8 @@
 //! Thin layer that lets the interface call `relecta-core`.
 
+#[cfg(desktop)]
+mod assistant;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -13,6 +16,9 @@ struct App {
     project: Option<Project>,
     /// What the interface sent last: a PDF being looked at, or a document to save.
     held: Option<Vec<u8>>,
+    /// While an AI assistant from outside may read the project.
+    #[cfg(desktop)]
+    access: Option<assistant::Access>,
 }
 
 type Shared<'a> = State<'a, Mutex<App>>;
@@ -45,8 +51,7 @@ impl App {
 
     fn opened(&mut self, project: Project) -> Reply<Snapshot> {
         let snapshot = project.snapshot()?;
-        self.project = Some(project);
-        self.held = None;
+        *self = App { project: Some(project), ..App::default() };
         Ok(snapshot)
     }
 
@@ -169,7 +174,11 @@ fn remove_project(handle: AppHandle, path: String) -> Reply<()> {
     Project::glance(path)?;
     // Refuses if another window has it open.
     drop(Project::open(path)?);
-    std::fs::remove_dir_all(path).map_err(|e| Error::from(e).into())
+    std::fs::remove_dir_all(path).map_err(Error::from)?;
+    // It is gone, also if its key can't be cleaned up. That opens nothing any more.
+    #[cfg(desktop)]
+    let _ = assistant::forget(&handle, path);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -477,6 +486,44 @@ fn share_again(app: Shared) -> Reply<(usize, Snapshot)> {
     lock(&app).change(|p| p.share_again())
 }
 
+/// Returns how many were left out because their code is only proposed.
+#[tauri::command(async)]
+fn accept_suggestions(app: Shared, ids: Vec<String>) -> Reply<(usize, Snapshot)> {
+    lock(&app).change(|p| p.accept_suggestions(&ids))
+}
+
+#[tauri::command(async)]
+fn reject_suggestions(app: Shared, ids: Vec<String>) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.reject_suggestions(&ids))?.1)
+}
+
+#[tauri::command(async)]
+fn accept_code(app: Shared, id: String, name: String, definition: String, colour: String) -> Reply<(Id, Snapshot)> {
+    lock(&app).change(|p| p.accept_code(&id, &name, &definition, &colour))
+}
+
+#[tauri::command(async)]
+fn use_code_instead(app: Shared, id: String, code: Id) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.use_code_instead(&id, code))?.1)
+}
+
+#[tauri::command(async)]
+fn reject_code(app: Shared, id: String) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.reject_code(&id))?.1)
+}
+
+/// Let the assistant propose a code again.
+#[tauri::command(async)]
+fn forget_rejected(app: Shared, id: String) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.forget_rejected(&id))?.1)
+}
+
+/// Asked when an assistant has suggested something.
+#[tauri::command(async)]
+fn snapshot(app: Shared) -> Reply<Snapshot> {
+    Ok(lock(&app).project()?.snapshot()?)
+}
+
 /// Look for colleagues' work. `None` if nothing changed.
 #[tauri::command(async)]
 fn receive(app: Shared) -> Reply<Option<Snapshot>> {
@@ -519,6 +566,9 @@ fn stay<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
         })
         .build()
 }
+
+#[cfg(desktop)]
+pub use assistant::relay;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -585,7 +635,18 @@ pub fn run() {
             connect,
             share,
             share_again,
-            receive
+            receive,
+            accept_suggestions,
+            reject_suggestions,
+            accept_code,
+            use_code_instead,
+            reject_code,
+            forget_rejected,
+            snapshot,
+            #[cfg(desktop)]
+            assistant::allow_assistant,
+            #[cfg(desktop)]
+            assistant::stop_assistant
         ])
         .run(tauri::generate_context!())
         .expect("could not start Relecta");

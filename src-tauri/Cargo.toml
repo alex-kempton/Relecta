@@ -18,5 +18,14 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde_json = "1"
 
+# To let an AI assistant in. Not on iPad.
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "time"] }
+tokio-util = "0.7"
+
 [features]
 custom-protocol = ["tauri/custom-protocol"]
