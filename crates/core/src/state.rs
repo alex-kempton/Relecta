@@ -53,6 +53,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
                     added_by: by,
                     added_at: at.clone(),
                     note: note.clone(),
+                    folder: None,
                 });
             }
             What::AddCode { .. } => codes.push(id),
@@ -129,6 +130,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
     for (id, by, at) in interpretations {
         fields.interpretation(id, by, at, used.contains(&id), &mut state);
     }
+    state.sources.iter_mut().for_each(|s| s.folder = folder_of(&s.id));
     state.codes.iter_mut().for_each(|c| c.folder = folder_of(&c.id));
     state.interpretations.iter_mut().for_each(|i| i.folder = folder_of(&i.id));
     let here: HashSet<Id> = state.interpretations.iter().map(|i| i.id).collect();

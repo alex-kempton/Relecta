@@ -695,12 +695,15 @@ impl Project {
         self.act(What::DeleteFolder { folder: id }).map(drop)
     }
 
-    /// Put a code or interpretation in a folder, or in none.
+    /// Put a code, interpretation or source in a folder, or in none.
     pub fn put_in_folder(&mut self, item: Id, folder: Option<Id>) -> Result<()> {
         let me = self.require_me()?;
-        let (now, holds) = match self.code(item) {
-            Ok(code) => (code.folder, Holds::Codes),
-            Err(_) => (self.interpretation(item)?.folder, Holds::Interpretations),
+        let (now, holds) = if let Ok(code) = self.code(item) {
+            (code.folder, Holds::Codes)
+        } else if let Ok(source) = self.source(item) {
+            (source.folder, Holds::Sources)
+        } else {
+            (self.interpretation(item)?.folder, Holds::Interpretations)
         };
         if folder == now {
             return Ok(());

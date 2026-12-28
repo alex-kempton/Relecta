@@ -26,6 +26,8 @@ pub struct Source {
     pub added_at: String,
     /// For a field note that was written in Relecta.
     pub note: Option<Observed>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
 }
 
 /// Why something that was deleted is still here.

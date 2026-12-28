@@ -582,11 +582,11 @@ fn random_work(seed: u64) -> usize {
             (10, Some(c), _) if p.code(c).kept.is_some() => p.project.keep(c).unwrap(),
             (10 | 11, ..) => drop(p.project.share("").unwrap()),
             (14 | 15, ..) => {
-                let codes = dice.roll(2) == 0;
-                let holds = if codes { Holds::Codes } else { Holds::Interpretations };
+                let source = p.state().sources.first().map(|s| s.id);
+                let (holds, item) = [(Holds::Codes, code), (Holds::Interpretations, idea), (Holds::Sources, source)][dice.roll(3)];
                 let there: Vec<Id> = p.state().folders.iter().filter(|f| f.holds == holds).map(|f| f.id).collect();
                 let into = pick(there.len() + 1, &mut dice).and_then(|i| there.get(i).copied());
-                match (dice.roll(6), into, if codes { code } else { idea }) {
+                match (dice.roll(6), into, item) {
                     (0, ..) => drop(p.project.add_folder(["F", "G"][dice.roll(2)], holds).unwrap()),
                     (1, Some(f), _) => p.project.rename_folder(f, ["F", "G", "H"][dice.roll(3)]).unwrap(),
                     (2, Some(f), _) if dice.roll(3) == 0 => p.project.delete_folder(f).unwrap(),
@@ -746,6 +746,35 @@ fn folders_are_shared_and_never_lose_what_is_in_them() {
 
     let told = t.ana.project.history(Some(idea), 9).unwrap();
     assert_eq!(told[0].message, "Put \u{201c}Waiting is a test\u{201d} in folder \u{201c}Later\u{201d}");
+}
+
+#[test]
+fn sources_have_folders_too() {
+    let mut t = team();
+    let source = t.source;
+    let folder = t.ana.project.add_folder("Interviews", Holds::Sources).unwrap();
+    let codes = t.ana.project.add_folder("Feelings", Holds::Codes).unwrap();
+    assert!(t.ana.project.put_in_folder(source, Some(codes)).is_err());
+    t.ana.project.put_in_folder(source, Some(folder)).unwrap();
+    t.settle();
+    let place = |p: &Person| p.state().sources.iter().find(|s| s.id == source).unwrap().folder;
+    assert_eq!(place(&t.ben), Some(folder));
+    // It is a different source for nobody: codings stay where they are.
+    let code = t.ben.project.add_code("Trust", RED, None).unwrap();
+    t.ben.project.add_coding(source, code, 2, 7, "never").unwrap();
+    t.ben.project.delete_folder(folder).unwrap();
+    t.settle();
+    assert_eq!((place(&t.ana), t.ana.state().codings.len()), (None, 1));
+
+    // One that was never shared can still be removed, wherever it is.
+    let folder = t.ana.project.add_folder("Drafts", Holds::Sources).unwrap();
+    let draft = t.ana.project.add_note(&note("At the clinic", "Nobody spoke.")).unwrap();
+    let made = t.ana.project.finish_note(&draft).unwrap();
+    t.ana.project.put_in_folder(made, Some(folder)).unwrap();
+    t.ana.project.remove_source(made).unwrap();
+    assert!(t.ana.state().sources.iter().all(|s| s.id == source));
+    assert!(t.ana.state().folders.iter().any(|f| f.id == folder));
+    t.settle();
 }
 
 #[test]

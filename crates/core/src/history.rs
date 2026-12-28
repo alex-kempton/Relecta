@@ -174,13 +174,13 @@ impl Teller<'_> {
             },
             What::AddEvidence { interpretation, source, bearing, why, .. } => {
                 let bears = match bearing {
-                    Bearing::Supports => "that supports",
-                    Bearing::Challenges => "that challenges",
-                    Bearing::Unsure => "that may bear on",
+                    Bearing::Supports => " that supports",
+                    Bearing::Challenges => " that challenges",
+                    Bearing::Unsure => " to",
                 };
                 let why = if why.is_empty() { String::new() } else { format!(": {why}") };
                 format!(
-                    "Added a passage in \u{201c}{}\u{201d} {bears} \u{201c}{}\u{201d}{why}",
+                    "Added a passage in \u{201c}{}\u{201d}{bears} \u{201c}{}\u{201d}{why}",
                     self.source(source),
                     self.name(interpretation)
                 )

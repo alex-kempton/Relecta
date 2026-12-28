@@ -1,4 +1,4 @@
-# Project format, version 7
+# Project format, version 8
 
 **In short.** Everything people do is recorded as a small *change* that never
 alters afterwards. Each computer keeps all the changes it knows in a private
@@ -87,10 +87,10 @@ PDF and of its text, and neither can be swapped.
 | `add-evidence` | `interpretation`, `source`, `start`, `end`, `bearing`, `why` (may be empty) |
 | `add-coding` | `source`, `code`, `start`, `end` |
 | `remove-coding`, `remove-rival`, `remove-evidence` | `removes`: only one's own |
-| `add-folder` | `name`, `holds`: `codes` or `interpretations` |
+| `add-folder` | `name`, `holds`: `codes`, `interpretations` or `sources` |
 | `rename-folder` | `folder`, `name`, `replaces`: earlier `rename-folder` changes, or none |
 | `delete-folder` | `folder` |
-| `put-in-folder` | `item`: a code or interpretation, `folder` (`null` for none), `replaces`: earlier `put-in-folder` changes of this item, or none |
+| `put-in-folder` | `item`: a code, interpretation or source, `folder` (`null` for none), `replaces`: earlier `put-in-folder` changes of this item, or none |
 | `note` | `text`: the optional note given when sharing |
 
 For a source, `pdf` is the SHA-256 of the PDF and `sha256` that of its text. `length` is how
@@ -114,8 +114,9 @@ opened: new interpretations get `first` and `considering`, and what is there alr
 A `status` is one text: `question`, `considering`, `holding` or `rejected`, and on the
 lines below it why. A rejection always has a reason. There is no "proven".
 
-Evidence is a passage whose `bearing` on an interpretation is `supports`, `challenges` or `unsure`.
-Its maker is the only one who can remove it, so a challenge can't quietly disappear.
+Evidence is a passage added to an interpretation, with a comment in `why`. Its maker is the only one who
+can remove it. Its `bearing` (`supports`, `challenges` or `unsure`) is no longer asked or shown, apart from
+old changes in the history: what is added now gets `unsure`, and what is there already is left alone.
 
 Relecta keeps no scores and counts nothing here, because one passage can outweigh many.
 
@@ -129,7 +130,7 @@ anything, so a wrong clock can't lose work.
 
 ### Folders
 
-A folder holds codes or interpretations, never both, and no other folders. Anyone can make, rename
+A folder holds codes, interpretations or sources, only one of these, and no other folders. Anyone can make, rename
 and delete one, and move what is in it. A code underneath another is where that one is, whatever was
 chosen for it before.
 
@@ -403,3 +404,6 @@ that earlier version."
 
 Until version 6 the app was called Strand. Version 7 only changed that name: in share files and
 their names, in links and in the names of backups. Share files with the old name are ignored.
+
+Version 8 added folders for sources. Projects in version 7 are opened and go on in version 8. Colleagues who
+still have version 7 need to update before they can receive what is shared after that.

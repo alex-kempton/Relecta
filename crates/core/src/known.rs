@@ -257,10 +257,13 @@ impl Known {
                 What::RenameFolder { folder, .. } => folder_for(folder).is_some() && earlier(),
                 What::DeleteFolder { folder } => folder_for(folder).is_some(),
                 What::PutInFolder { item, folder, .. } => {
-                    let holds = if is_code(item) { Holds::Codes } else { Holds::Interpretations };
-                    (is_code(item) || is_interpretation(item))
-                        && folder.as_ref().is_none_or(|f| folder_for(f) == Some(holds))
-                        && earlier()
+                    let holds = match what(item) {
+                        Some(What::AddCode { .. }) => Holds::Codes,
+                        Some(What::AddInterpretation {}) => Holds::Interpretations,
+                        Some(What::AddSource { .. }) => Holds::Sources,
+                        _ => return false,
+                    };
+                    folder.as_ref().is_none_or(|f| folder_for(f) == Some(holds)) && earlier()
                 }
             }
     }

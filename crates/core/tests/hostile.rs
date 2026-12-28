@@ -36,7 +36,7 @@ impl Scene {
         format!(r#"{{{parts},"by":"{}","on":"{DEVICE}","at":"{AT}"}}"#, self.ben())
     }
     fn push(&mut self, lines: &[String]) -> String {
-        self.push_as(7, lines)
+        self.push_as(8, lines)
     }
     fn push_as(&mut self, format: u32, lines: &[String]) -> String {
         self.number += 1;
@@ -145,7 +145,8 @@ fn changes_relecta_would_never_make_are_refused() {
         r#""change":"add-folder","name":"","holds":"codes""#.into(),
         format!(r#""change":"put-in-folder","item":"{code}","folder":"{ideas}","replaces":[]"#),
         format!(r#""change":"put-in-folder","item":"{e}","folder":"{code}","replaces":[]"#),
-        format!(r#""change":"put-in-folder","item":"{source}","folder":null,"replaces":[]"#),
+        format!(r#""change":"put-in-folder","item":"{source}","folder":"{ideas}","replaces":[]"#),
+        format!(r#""change":"put-in-folder","item":"{ideas}","folder":null,"replaces":[]"#),
         format!(r#""change":"put-in-folder","item":"{e}","folder":"{ideas}","replaces":["{ideas}"]"#),
         format!(r#""change":"rename-folder","folder":"{code}","name":"x","replaces":[]"#),
         format!(r#""change":"delete-folder","folder":"{e}""#),
@@ -261,7 +262,7 @@ fn files_from_a_newer_version_wait_for_an_update() {
     let mut s = scene();
     let before = s.t.ana.snap().fingerprint;
     let note = s.line(r#""change":"note","text":"x""#);
-    s.push_as(8, std::slice::from_ref(&note));
+    s.push_as(9, std::slice::from_ref(&note));
     let line = s.line(r#""change":"add-video","title":"x""#);
     s.push(&[line, note.clone()]);
     // A field this version doesn't know must not be quietly dropped.
@@ -606,7 +607,7 @@ fn folders_that_hold_something_else_are_refused() {
         body.push_str(&format!("{{\"changes\":0,\"sha256\":\"{sha}\"}}\n"));
         (format!("people/{}/{DEVICE}/000001-{}.relecta", &id[..16], sha.short()), body)
     };
-    for (relecta, why) in [(6, "earlier version"), (8, "newer version")] {
+    for (relecta, why) in [(6, "earlier version"), (9, "newer version")] {
         let (name, body) = share(relecta);
         refused(&|| put(&folder, &name, body.as_bytes()), why);
     }

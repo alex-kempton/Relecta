@@ -9,8 +9,9 @@ use crate::error::{msg, Result};
 use crate::id::{is_hex, Id};
 
 /// Files and projects say which format they are in. Others are refused.
-pub const FORMAT: u32 = 7;
+pub const FORMAT: u32 = 8;
 /// The oldest one that can still be used. In version 7, everything got the name Relecta.
+/// Version 8 added folders for sources.
 pub const OLDEST: u32 = 7;
 
 // These limits are part of the format: a change that one computer accepts must
@@ -45,7 +46,8 @@ const STATUSES: [&str; 4] = ["question", CONSIDERING, "holding", REJECTED];
 const CONSIDERING: &str = "considering";
 const REJECTED: &str = "rejected";
 
-/// How a passage bears on an interpretation.
+/// How a passage bears on an interpretation. No longer asked: what is added now is `Unsure`,
+/// and why it was added says the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Bearing {
@@ -54,12 +56,13 @@ pub enum Bearing {
     Unsure,
 }
 
-/// What a folder is for. It never holds both.
+/// What a folder is for. It never holds anything else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Holds {
     Codes,
     Interpretations,
+    Sources,
 }
 
 /// For each field, the versions a change replaces or an editor was looking at.
