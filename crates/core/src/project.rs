@@ -19,6 +19,7 @@ use crate::id::{random_name, Id};
 use crate::known::{Known, Verdict};
 use crate::model::*;
 use crate::pdf;
+use crate::suggest;
 use crate::state::{find_loop, latest, work_out};
 use crate::store::{check_format, setting, unshared, Store, UsedFile, OLD_PROJECT};
 
@@ -30,12 +31,14 @@ const FULL_SHARE: usize = 50 << 20;
 
 pub struct Project {
     root: PathBuf,
-    store: Store,
-    known: Known,
-    me: Option<Id>,
+    pub(crate) store: Store,
+    pub(crate) known: Known,
+    pub(crate) me: Option<Id>,
     device: String,
     /// Worked out from `known`, with what is private.
-    state: State,
+    pub(crate) state: State,
+    /// The same without it, if there is anything private.
+    open: Option<State>,
     fingerprint: String,
     last: OffsetDateTime,
     /// Edits of interpretations that a later save of the same spell of writing replaced.
@@ -44,7 +47,7 @@ pub struct Project {
     seen: Seen,
 }
 
-struct Made {
+pub(crate) struct Made {
     id: Id,
     change: Change,
     line: String,
@@ -77,7 +80,7 @@ pub struct CodeEdit {
 }
 
 /// A change that a new one takes the place of. If `keep`, it goes into this computer's history.
-struct Superseded {
+pub(crate) struct Superseded {
     id: Id,
     keep: bool,
 }
@@ -101,7 +104,7 @@ pub struct Glance {
     pub has_folder: bool,
 }
 
-fn required(value: &str, what: &str) -> Result<String> {
+pub(crate) fn required(value: &str, what: &str) -> Result<String> {
     let value = plain(value).replace(['\n', '\t'], " ").trim().to_string();
     if value.is_empty() {
         return msg(format!("Please enter {what}."));
@@ -188,6 +191,7 @@ impl Project {
             device: store.get("device")?.unwrap_or_else(random_name),
             known: Known::new(id),
             state: State::default(),
+            open: None,
             fingerprint: String::new(),
             last: OffsetDateTime::UNIX_EPOCH,
             swapped: HashMap::new(),
@@ -223,9 +227,8 @@ impl Project {
     fn refresh(&mut self) -> Result<()> {
         self.me = self.store.get_id("me")?.filter(|id| self.known.get(*id).is_some());
         self.state = work_out(&self.known, true);
-        let without_private = self.known.has_private().then(|| work_out(&self.known, false));
-        let state = without_private.as_ref().unwrap_or(&self.state);
-        let hash = Id::of(&serde_json::to_vec(state)?).to_string();
+        self.open = self.known.has_private().then(|| work_out(&self.known, false));
+        let hash = Id::of(&serde_json::to_vec(self.without_private())?).to_string();
         self.fingerprint = format!("{} {}", &hash[..4], &hash[4..8]);
         Ok(())
     }
@@ -238,6 +241,11 @@ impl Project {
 
     pub fn state(&self) -> &State {
         &self.state
+    }
+
+    /// As if nothing private existed.
+    pub(crate) fn without_private(&self) -> &State {
+        self.open.as_ref().unwrap_or(&self.state)
     }
 
     pub fn snapshot(&self) -> Result<Snapshot> {
@@ -253,6 +261,9 @@ impl Project {
             me: self.me,
             state: self.state.clone(),
             drafts: self.drafts()?,
+            suggestions: self.suggestions()?,
+            proposed: self.proposed()?,
+            rejected_codes: self.rejected_codes()?,
             private,
             unsent: others.into_iter().filter(|id| unsent.contains(id)).collect(),
             without_pdf: self.state.sources.iter().filter(|s| !pdfs.contains(&s.pdf)).map(|s| s.id).collect(),
@@ -310,7 +321,7 @@ impl Project {
 
     // ---- who am I --------------------------------------------------------------
 
-    fn require_me(&self) -> Result<Id> {
+    pub(crate) fn require_me(&self) -> Result<Id> {
         match self.me {
             Some(me) => Ok(me),
             None => msg("Tell Relecta who you are in this project first."),
@@ -338,7 +349,7 @@ impl Project {
 
     // ---- recording changes --------------------------------------------------------
 
-    fn make(&mut self, what: What, by: Option<Id>, private: bool) -> Result<Made> {
+    pub(crate) fn make(&mut self, what: What, by: Option<Id>, private: bool) -> Result<Made> {
         self.last = later(self.last);
         let change = Change { what, by, on: self.device.clone(), at: time_text(self.last) };
         let line = change.line()?;
@@ -346,7 +357,7 @@ impl Project {
     }
 
     /// Save changes together. They go through the same checks as a colleague's.
-    fn save(&mut self, made: Vec<Made>, instead_of: Option<Superseded>) -> Result<()> {
+    pub(crate) fn save(&mut self, made: Vec<Made>, instead_of: Option<Superseded>) -> Result<()> {
         for m in &made {
             self.known.add(m.id, m.change.clone(), m.private);
         }
@@ -374,7 +385,7 @@ impl Project {
         self.refresh()
     }
 
-    fn record(&mut self, what: What, by: Option<Id>, private: bool) -> Result<Id> {
+    pub(crate) fn record(&mut self, what: What, by: Option<Id>, private: bool) -> Result<Id> {
         let made = self.make(what, by, private)?;
         let id = made.id;
         self.save(vec![made], None)?;
@@ -467,6 +478,7 @@ impl Project {
         self.store.at_once(|| {
             gone.iter().try_for_each(|id| self.store.remove(*id))?;
             self.store.db.execute(note, [id.to_string()])?;
+            self.store.db.execute("DELETE FROM suggested WHERE source = ?1", [id.to_string()])?;
             if !used_elsewhere {
                 let sql = "DELETE FROM texts WHERE sha256 = ?1";
                 self.store.db.execute(sql, [sha256.to_string()])?;
@@ -1685,7 +1697,7 @@ impl Project {
                     let row: (String, String) = (r.get(0)?, r.get(1)?);
                     store.db.execute("INSERT INTO texts VALUES (?1, ?2)", params![row.0, row.1])?;
                 }
-                Ok(())
+                suggest::restore(&from, &store.db)
             })?;
             let project = Self::load(store)?;
             let wanted = project.known.pdfs();

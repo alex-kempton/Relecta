@@ -16,6 +16,10 @@ impl Id {
     pub fn short(&self) -> String {
         self.to_string()[..16].to_string()
     }
+    /// For an assistant, which has to copy it.
+    pub fn brief(&self) -> String {
+        self.to_string()[..12].to_string()
+    }
 }
 
 impl fmt::Display for Id {

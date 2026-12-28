@@ -10,6 +10,7 @@ use crate::change::{time_text, FORMAT, OLDEST};
 use crate::error::{msg, Error, Result};
 use crate::folder::place;
 use crate::id::{random_name, Id};
+use crate::suggest;
 
 const DATABASE: &str = "project.db";
 const COPIES: &str = "copies";
@@ -64,6 +65,7 @@ impl Store {
         create_private_dir(root)?;
         let store = connect(root)?;
         store.db.execute_batch(TABLES)?;
+        store.db.execute_batch(suggest::TABLES)?;
         store.set("format", &FORMAT.to_string())?;
         Ok(store)
     }
@@ -85,6 +87,7 @@ impl Store {
         store.copy_daily()?;
         // From now on it may hold what the version before doesn't know.
         store.set("format", &FORMAT.to_string())?;
+        store.db.execute_batch(suggest::TABLES)?;
         Ok(store)
     }
 

@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::change::{is_not, Bearing, Field, Heads, Holds, Observed};
 use crate::id::Id;
+use crate::suggest::{Proposed, RejectedCode, Suggestion};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Coder {
@@ -199,6 +200,10 @@ pub struct Snapshot {
     pub state: State,
     /// Field notes that aren't finished, the latest date first.
     pub drafts: Vec<Draft>,
+    /// What an AI assistant suggested. Only on this computer, and not part of the project.
+    pub suggestions: Vec<Suggestion>,
+    pub proposed: Vec<Proposed>,
+    pub rejected_codes: Vec<RejectedCode>,
     /// Interpretations that exist only on this computer.
     pub private: Vec<Id>,
     /// Sources and interpretations that were never shared, so they can still be taken back.
