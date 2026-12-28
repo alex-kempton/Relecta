@@ -46,6 +46,8 @@ export interface Code extends CodeEdit {
   folder?: string;
   heads: Heads;
   kept: KeptDespite | null;
+  /** By an AI, and accepted by whoever added it. */
+  suggested?: true;
 }
 export interface Coding {
   id: string;
@@ -56,6 +58,35 @@ export interface Coding {
   end: number;
   quote: string;
   created_at: string;
+  /** See `Code`. */
+  suggested?: true;
+}
+/** A passage that an AI assistant would give a code. Only on this computer. */
+export interface Suggestion {
+  id: string;
+  source: string;
+  /** One of these two. */
+  code: string | null;
+  proposed: string | null;
+  start: number;
+  end: number;
+  quote: string;
+  why: string;
+  created_at: string;
+}
+/** A code that an AI assistant would add. */
+export interface Proposed {
+  id: string;
+  name: string;
+  definition: string;
+  why: string;
+}
+/** What to set up in an assistant, for the two ways in which they connect. */
+export interface Access {
+  address: string;
+  key: string;
+  by_address: string;
+  by_program: string;
 }
 export interface InterpretationEdit {
   /** Part of the project format, but no longer used or shown. Passed back unchanged. */
@@ -133,6 +164,9 @@ export interface Snapshot {
   notices: { item: string; text: string }[];
   /** The latest first. */
   drafts: Draft[];
+  suggestions: Suggestion[];
+  proposed: Proposed[];
+  rejected_codes: { id: string; name: string; instead: string | null }[];
   /** Interpretations that exist only on this computer. */
   private: string[];
   /** Sources and interpretations that were never shared, so they can still be taken back. */
@@ -248,4 +282,16 @@ export const api = {
   shareAgain: () => invoke<[number, Snapshot]>("share_again"),
   /** `null` if nothing changed. */
   receive: () => invoke<Snapshot | null>("receive"),
+  snapshot: () => invoke<Snapshot>("snapshot"),
+  /** Returns how many were left out, because their code is itself only suggested. */
+  acceptSuggestions: (ids: string[]) => invoke<[number, Snapshot]>("accept_suggestions", { ids }),
+  rejectSuggestions: (ids: string[]) => invoke<Snapshot>("reject_suggestions", { ids }),
+  acceptCode: (id: string, name: string, definition: string, colour: string) =>
+    invoke<[string, Snapshot]>("accept_code", { id, name, definition, colour }),
+  useCodeInstead: (id: string, code: string) => invoke<Snapshot>("use_code_instead", { id, code }),
+  rejectCode: (id: string) => invoke<Snapshot>("reject_code", { id }),
+  forgetRejected: (id: string) => invoke<Snapshot>("forget_rejected", { id }),
+  /** Until the project is closed. `renew` makes a new key. */
+  allowAssistant: (renew: boolean) => invoke<Access>("allow_assistant", { renew }),
+  stopAssistant: () => invoke<void>("stop_assistant"),
 };

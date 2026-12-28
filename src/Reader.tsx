@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { alignPage, isFound, passageOf, runsOn, type Aligned } from "./align";
 import type { Run } from "./App";
-import { api, problem, type Coding, type Evidence, type Snapshot, type Source } from "./api";
+import { api, problem, type Coding, type Evidence, type Snapshot, type Source, type Suggestion } from "./api";
 import { flatten, nextColour } from "./CodeTree";
 import { mentionedIn } from "./links";
 import { selectByMouse } from "./dragging";
@@ -10,6 +10,7 @@ import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
 import { dress, PagesFooter, PdfPages, selectedOn, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
+import { Decide } from "./Suggestions";
 import { forgetAbout } from "./typed";
 import { Dialog } from "./ui";
 
@@ -25,6 +26,7 @@ interface Picked {
 type Mark = { id: string; start: number; end: number } & (
   | { kind: "coding"; coding: Coding }
   | { kind: "evidence" }
+  | { kind: "suggested"; suggestion: Suggestion }
 );
 
 /** The most specific of some overlapping passages. */
@@ -72,6 +74,10 @@ export function Reader(props: {
   snap: Snapshot;
   codings: Coding[];
   evidence: Evidence[];
+  /** From an AI assistant, and not accepted. */
+  suggestions: Suggestion[];
+  /** Show all suggestions together. */
+  onSuggestions: () => void;
   run: Run;
   /** Buttons to go beside the title. */
   tools: ReactNode;
@@ -82,7 +88,7 @@ export function Reader(props: {
   /** A finished field note is being written in again. */
   onReopened: (draft: string, snap: Snapshot) => void;
 }) {
-  const { source, snap, codings, evidence, run, onSnap } = props;
+  const { source, snap, codings, evidence, suggestions, run, onSnap } = props;
   const [text, setText] = useState<string | null>(null);
   const [damaged, setDamaged] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -120,8 +126,9 @@ export function Reader(props: {
     () => [
       ...codings.map((c) => ({ kind: "coding" as const, id: c.id, start: c.start, end: c.end, coding: c })),
       ...evidence.map((e) => ({ kind: "evidence" as const, id: e.id, start: e.start, end: e.end })),
+      ...suggestions.map((s) => ({ kind: "suggested" as const, id: s.id, start: s.start, end: s.end, suggestion: s })),
     ],
-    [codings, evidence],
+    [codings, evidence, suggestions],
   );
 
   const { spans, starts, focused } = useMemo(() => {
@@ -189,6 +196,7 @@ export function Reader(props: {
           names: [
             items.includes("pending") && "pending",
             has("evidence") && "bears",
+            has("suggested") && "suggested",
             items.includes("focus") && "focus",
           ].filter((n) => n !== false),
         };
@@ -210,6 +218,7 @@ export function Reader(props: {
             // Along the top, because codes are along the bottom.
             ...(names.includes("bears") ? ["inset 0 2px #37443f"] : []),
           ].join(", ");
+          if (names.includes("suggested")) mark.title = "Suggested by an AI";
           if (first && focused?.start === at && focus) mark.dataset.focus = String(focus.start);
           if (here.length) {
             const begins = first && here.find((m) => toCodePoints(text, at) === m.start);
@@ -338,6 +347,7 @@ export function Reader(props: {
 
   const chosen = marks.filter((m) => shown.includes(m.id));
   const details = chosen.flatMap((m) => (m.kind === "coding" ? [m.coding] : []));
+  const offered = chosen.flatMap((m) => (m.kind === "suggested" ? [m.suggestion] : []));
   const passage: Passage | null =
     focus && focused ? { ...focus, quote: text.slice(focused.start, focused.end) } : null;
   /** Everyone's, also if only someone's work is shown. */
@@ -366,6 +376,11 @@ export function Reader(props: {
             </p>
           )}
         </div>
+        {suggestions.length > 0 && (
+          <button id="suggested-here" onClick={props.onSuggestions}>
+            {suggestions.length === 1 ? "1 suggestion" : `${suggestions.length} suggestions`}
+          </button>
+        )}
         {props.tools}
       </header>
       <div className={props.details.open ? "reader" : "reader details-closed"} style={props.details.style}>
@@ -443,7 +458,10 @@ export function Reader(props: {
                   <span className="dot" style={{ background: colours.get(c.code) }} />
                   <div>
                     <strong>{snap.codes.find((x) => x.id === c.code)?.name ?? "Unknown code"}</strong>
-                    <small>{snap.coders.find((x) => x.id === c.coder)?.name ?? "Unknown"}</small>
+                    <small>
+                      {snap.coders.find((x) => x.id === c.coder)?.name ?? "Unknown"}
+                      {c.suggested && ", suggested by an AI"}
+                    </small>
                     <q>{c.quote}</q>
                     {c.coder === snap.me && (
                       <button
@@ -459,6 +477,36 @@ export function Reader(props: {
                 </li>
               ))}
             </ul>
+            {offered.length > 0 && (
+              <>
+                <h2>Suggested by an AI</h2>
+                <ul className="offered">
+                  {offered.map((s) => (
+                    <li key={s.id} className="suggestion">
+                      <Decide
+                        suggestion={s}
+                        code={
+                          s.code
+                            ? snap.codes.find((c) => c.id === s.code)?.name
+                            : snap.proposed.find((p) => p.id === s.proposed)?.name
+                        }
+                        snap={snap}
+                        run={run}
+                        onSnap={onSnap}
+                        // The coding it became stays in view.
+                        onAccepted={(next) => {
+                          const made = next.codings.find(
+                            (c) => c.source === s.source && c.code === s.code && c.start === s.start && c.end === s.end,
+                          );
+                          if (made) setShown((ids) => [...ids, made.id]);
+                        }}
+                        onProposed={props.onSuggestions}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             </>
           )}
         </aside>

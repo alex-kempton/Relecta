@@ -1,6 +1,8 @@
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, problem, type HistoryEntry, type Home, type Snapshot } from "./api";
+import { api, problem, type Access, type HistoryEntry, type Home, type Snapshot } from "./api";
+import { AssistantDialog } from "./Assistant";
 import { BackupDialog } from "./BackupDialog";
 import { CodeTree } from "./CodeTree";
 import { CodeView } from "./CodeView";
@@ -18,6 +20,7 @@ import { Search } from "./Search";
 import type { Hit } from "./finding";
 import { ShareDialog } from "./ShareDialog";
 import { SourceMenu } from "./SourceMenu";
+import { suggested, Suggestions } from "./Suggestions";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import { flushTyped, loadTyped } from "./typed";
 import { changes, Dialog, Menu, today, when } from "./ui";
@@ -30,6 +33,8 @@ export type View =
   // `spot` is something to point out in its text, also when it is beside a source.
   | { kind: "interpretation"; id: string; spot?: Hit }
   | { kind: "new" }
+  // What an AI assistant suggested.
+  | { kind: "suggestions" }
   // A field note being written.
   | { kind: "note"; id: string }
   // PDFs being checked one after the other. `added` is the last one that became a source.
@@ -42,6 +47,9 @@ export type Run = <T>(work: () => Promise<T>) => Promise<T | undefined>;
 /** How often to look for colleagues' work, besides when the window is used again. */
 const LOOK_EVERY = 30_000;
 
+const HIDE_SUGGESTED = "hide-suggestions";
+const NONE: never[] = [];
+
 export function App() {
   const [snap, showSnap] = useState<Snapshot | null>(null);
   const [view, setView] = useState<View>(null);
@@ -50,12 +58,15 @@ export function App() {
   const [home, setHome] = useState<Home | null>(null);
   const list = useSideBar("list", { usual: 270, min: 180, max: 480 });
   const details = useSideBar("details", { usual: 250, min: 200, max: 560 });
-  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | null>(null);
+  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | "assistant" | null>(null);
   // Asked to close the window or the project while something isn't shared or saved.
   const [closing, setClosing] = useState<{ what: "window" | "project"; unsaved: boolean } | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   /** Being exported: everything, or to begin with just one interpretation. */
   const [exporting, setExporting] = useState<{ only: string | null } | null>(null);
+  /** While an AI assistant can read the project. */
+  const [access, setAccess] = useState<Access | null>(null);
+  const [hideSuggested, setHideSuggested] = useState(() => localStorage.getItem(HIDE_SUGGESTED) !== null);
   const searchField = useRef<HTMLInputElement>(null);
   const dragging = useFileDrag();
 
@@ -115,6 +126,13 @@ export function App() {
     };
   }, [path, folder, setSnap]);
 
+  // An assistant suggested something, also while a source is open.
+  useEffect(() => {
+    if (!path) return;
+    const listening = listen("suggested", () => api.snapshot().then(setSnap, () => {}));
+    return () => void listening.then((stop) => stop());
+  }, [path, setSnap]);
+
   // Set by an open text: saves what has been typed so far, and says if it could.
   const flush = useRef<(() => Promise<boolean>) | null>(null);
 
@@ -126,6 +144,7 @@ export function App() {
         await api.closeProject();
         latest.current = null;
         showSnap(null);
+        setAccess(null);
         setView(null);
         setCoder("");
         setClosing(null);
@@ -291,6 +310,16 @@ export function App() {
           </select>
         </label>
         <span className="spacer" />
+        {access && (
+          <button id="assistant-on" title="What this means, and how to turn it off" onClick={() => setDialog("assistant")}>
+            Assistant can read
+          </button>
+        )}
+        {suggested(snap) > 0 && (
+          <button id="suggestions" onClick={() => go({ kind: "suggestions" })}>
+            Suggestions<span className="count">{suggested(snap)}</span>
+          </button>
+        )}
         {waiting(snap) > 0 && (
           <button id="waiting" onClick={() => setDialog("waiting")}>
             To decide<span className="count">{waiting(snap)}</span>
@@ -325,6 +354,14 @@ export function App() {
           >
             Export to Word…
           </button>
+          {home.can_share && (
+            <button id="assistant" onClick={() => setDialog("assistant")}>
+              AI assistant…
+            </button>
+          )}
+          {suggested(snap) === 0 && snap.rejected_codes.length > 0 && (
+            <button onClick={() => go({ kind: "suggestions" })}>Rejected suggestions</button>
+          )}
           <button onClick={() => close("project")}>Close project</button>
         </Menu>
         {home.can_share && (
@@ -427,6 +464,9 @@ export function App() {
               snap={snap}
               codings={codings.filter((c) => c.source === source.id)}
               evidence={evidence.filter((e) => e.source === source.id)}
+              // They are nobody's work yet.
+              suggestions={hideSuggested || coder ? NONE : snap.suggestions.filter((s) => s.source === source.id)}
+              onSuggestions={() => go({ kind: "suggestions" })}
               run={run}
               details={details}
               tools={
@@ -544,7 +584,21 @@ export function App() {
             />
           </div>
         )}
-        {!source && !code && !note && !interpretation && view?.kind !== "new" && (
+        {view?.kind === "suggestions" && (
+          <Suggestions
+            snap={snap}
+            run={run}
+            onSnap={setSnap}
+            hidden={hideSuggested}
+            onHide={(hidden) => {
+              if (hidden) localStorage.setItem(HIDE_SUGGESTED, "");
+              else localStorage.removeItem(HIDE_SUGGESTED);
+              setHideSuggested(hidden);
+            }}
+            onOpen={(s) => openSource(s.source, s.start, undefined, s.end)}
+          />
+        )}
+        {!source && !code && !note && !interpretation && view?.kind !== "new" && view?.kind !== "suggestions" && (
           <p className="empty">Choose a source to read, or an interpretation to write in.</p>
         )}
       </main>
@@ -552,6 +606,9 @@ export function App() {
       <DropZone large hidden={!dragging} onFiles={addFiles} />
 
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
+      {dialog === "assistant" && (
+        <AssistantDialog access={access} onAccess={setAccess} onClose={() => setDialog(null)} />
+      )}
       {dialog === "backup" && (
         <BackupDialog snap={snap} choosePlace={home.can_share} onClose={() => setDialog(null)} />
       )}

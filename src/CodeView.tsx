@@ -161,6 +161,7 @@ export function CodeView(props: {
           )}
         </div>
       </form>
+      {code.suggested && <p className="hint">An AI suggested this code.</p>}
       {code.parent === null && <FolderChoice item={code} holds="codes" snap={snap} run={run} onSnap={props.onSnap} />}
       {history && <HistoryList entries={history} />}
       <MentionedIn by={mentionedIn(snap.interpretations, "code", code.id)} onOpen={props.onOpenInterpretation} />
@@ -177,6 +178,7 @@ export function CodeView(props: {
               <small>
                 {placeOf(c)}, coded by {nameOf(snap.coders, c.coder)}
                 {c.code !== code.id && ` as ${nameOf(snap.codes, c.code)}`}
+                {c.suggested && ", suggested by an AI"}
               </small>
             </button>
           </li>
