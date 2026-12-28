@@ -197,7 +197,6 @@ main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minma
 .title-field textarea:hover:not(:disabled) { border-color: var(--line); }
 /* A page to write on: its words begin right below those of the title. */
 .text-editor { position: relative; flex: none; min-height: max(240px, 42vh); margin-inline: -20px; overflow: hidden; display: grid; cursor: text; }
-.drop-line { position: absolute; z-index: 1; left: 14px; right: 14px; height: 3px; border-radius: 2px; background: #3f8f83; pointer-events: none; }
 .text-editor .cm-editor { min-width: 0; outline: none; }
 .text-editor .cm-scroller { font: 17px/1.65 var(--read); }
 .text-editor .cm-content { padding: 6px 0 18px; }
@@ -262,8 +261,6 @@ article.paper { background: #dfe4e0; }
 .textLayer mark[data-ids] { cursor: pointer; }
 /* What someone is looking at gets darker, so that colours stay those of the codes. */
 .textLayer mark[aria-pressed="true"] { background-image: linear-gradient(rgb(31 42 40 / 0.08) 0 0) !important; }
-/* Quoted in an interpretation: quieter than coding, and visible under it. */
-.textLayer mark.quoted { text-decoration: underline dotted #6b7a75 2px; text-underline-offset: 3px; }
 .textLayer mark.focus { scroll-margin: 60px; background-image: linear-gradient(rgb(31 42 40 / 0.17) 0 0) !important; }
 .textLayer mark.pending { background-image: linear-gradient(rgb(31 42 40 / 0.22) 0 0) !important; }
 .textLayer mark.found { background: rgb(214 69 38 / 0.35); }
@@ -282,7 +279,6 @@ aside q { font-family: var(--read); margin: 4px 0 8px; overflow-wrap: anywhere; 
 
 .interpret-this { width: 100%; margin-top: 8px; }
 aside h2 { margin: 6px 0 8px; }
-aside .quoted-in li { padding-bottom: 6px; }
 .toast {
   position: fixed; z-index: 8; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   display: flex; gap: 10px; align-items: center; padding: 8px 10px 8px 16px; border-radius: 8px;
@@ -310,8 +306,6 @@ aside .interpreted li { display: grid; grid-template-columns: minmax(0, 1fr); ga
 .columns.wide { grid-template-columns: minmax(0, 760px) minmax(260px, 340px); column-gap: 44px; }
 /* Stays in view beside a long text. */
 .columns.wide > .own { align-self: start; position: sticky; top: 0; max-height: calc(100vh - 100px); overflow-y: auto; }
-.interpretation .passages li[draggable="true"] { cursor: grab; }
-.interpretation .passages li[draggable="true"] button:first-child { cursor: inherit; }
 .interpretation .passages p { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 14px; }
 .interpretation .passages .remove { width: auto; margin: 4px 14px; padding: 2px 9px; border: 1px solid var(--edge); border-radius: 6px; }
 .interpretation .passages q { overflow-wrap: anywhere; }

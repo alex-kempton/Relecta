@@ -3,7 +3,7 @@ import { alignPage, isFound, passageOf, runsOn, type Aligned } from "./align";
 import type { Run } from "./App";
 import { api, problem, type Coding, type Evidence, type Snapshot, type Source } from "./api";
 import { flatten, nextColour } from "./CodeTree";
-import { mentionedIn, quotedPassages, type Quoted } from "./links";
+import { mentionedIn } from "./links";
 import { selectByMouse } from "./dragging";
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
@@ -25,7 +25,6 @@ interface Picked {
 type Mark = { id: string; start: number; end: number } & (
   | { kind: "coding"; coding: Coding }
   | { kind: "evidence" }
-  | { kind: "quoted"; quoted: Quoted }
 );
 
 /** The most specific of some overlapping passages. */
@@ -121,15 +120,8 @@ export function Reader(props: {
     () => [
       ...codings.map((c) => ({ kind: "coding" as const, id: c.id, start: c.start, end: c.end, coding: c })),
       ...evidence.map((e) => ({ kind: "evidence" as const, id: e.id, start: e.start, end: e.end })),
-      ...quotedPassages(snap.interpretations, source).map((q) => ({
-        kind: "quoted" as const,
-        id: `${q.by.id}:${q.start}-${q.end}`,
-        start: q.start,
-        end: q.end,
-        quoted: q,
-      })),
     ],
-    [codings, evidence, snap.interpretations, source],
+    [codings, evidence],
   );
 
   const { spans, starts, focused } = useMemo(() => {
@@ -196,7 +188,6 @@ export function Reader(props: {
           lines: [...new Set(coded.map((c) => colours.get(c.code) ?? "#888888"))],
           names: [
             items.includes("pending") && "pending",
-            has("quoted") && "quoted",
             has("evidence") && "bears",
             items.includes("focus") && "focus",
           ].filter((n) => n !== false),
@@ -347,7 +338,6 @@ export function Reader(props: {
 
   const chosen = marks.filter((m) => shown.includes(m.id));
   const details = chosen.flatMap((m) => (m.kind === "coding" ? [m.coding] : []));
-  const quotes = chosen.flatMap((m) => (m.kind === "quoted" ? [m.quoted] : []));
   const passage: Passage | null =
     focus && focused ? { ...focus, quote: text.slice(focused.start, focused.end) } : null;
   /** Everyone's, also if only someone's work is shown. */
@@ -469,18 +459,6 @@ export function Reader(props: {
                 </li>
               ))}
             </ul>
-            {quotes.length > 0 && (
-              <>
-                <h2>Quoted in</h2>
-                <ul className="quoted-in">
-                  {quotes.map((q) => (
-                    <li key={`${q.by.id}:${q.start}-${q.end}`}>
-                      <button onClick={() => props.onOpen(q.by.id)}>{q.by.title}</button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
             </>
           )}
         </aside>
@@ -488,8 +466,8 @@ export function Reader(props: {
         {asking && (
           <Dialog title="Go on writing?" onClose={() => setAsking(false)}>
             <p>
-              Its text may change, so the codes and links to interpretations in it are taken away. Interpretations
-              that quote it keep the words they quoted.
+              Its text may change, so the codes and links to interpretations in it are taken away. Words
+              from it that are in the text of an interpretation stay there.
             </p>
             <div className="actions">
               <button onClick={() => setAsking(false)}>Leave it as it is</button>

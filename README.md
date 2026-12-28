@@ -9,7 +9,7 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. It w
 - **Write interpretations**, with their passages or the source beside you. They can say what
   something means to the people you study, or what you think is going on.
 - **Keep them close to the text.** Select a passage and add it to an interpretation, with a comment if
-  you like. Passages lead back to their place, and you can drag them into the text to quote them. Type `[[` to link to anything in the project.
+  you like. Passages lead back to their place. Type `[[` to link to anything in the project.
 - **Code** passages with quick labels, and see everything gathered under one.
 - **Keep order with folders** for sources, codes and interpretations. Drag things into them, or
   choose a folder: for a source by right-clicking it in the list or holding a finger on it, for the

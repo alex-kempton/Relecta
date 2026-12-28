@@ -220,22 +220,6 @@ class Person {
       kind, css,
     );
   }
-  /** Drag a passage of the open interpretation below everything in its text. */
-  async quote(words) {
-    await this.find(".interpretation .passages li", words);
-    await this.run(
-      `const li = [...document.querySelectorAll(".interpretation .passages li")].find((l) => l.innerText.includes(arguments[0]));
-       const last = [...document.querySelectorAll("#writing .cm-line")].at(-1);
-       last.scrollIntoView({ block: "center" });
-       const { left, bottom } = last.getBoundingClientRect();
-       const dataTransfer = new DataTransfer();
-       const send = (to, kind) => to.dispatchEvent(
-         new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer, clientX: left + 30, clientY: bottom - 3 }));
-       send(li, "dragstart"); send(last, "dragover"); send(last, "drop"); send(li, "dragend")`,
-      words,
-    );
-    await this.find(".quote-line", words);
-  }
   /** Right-click something in the list. */
   async rightClick(css, text) {
     const id = await this.find(css, text);
@@ -620,7 +604,7 @@ try {
   await ana.find(".chip.code", "Barriers");
   assert.match(await ana.text("#writing"), /Compare Barriers/);
 
-  // She adds an uncoded passage, quotes it, and follows the links both ways.
+  // She adds an uncoded passage, and follows the links both ways.
   await ana.open(".sources button", "Interview 1");
   await ana.select("one nurse who listened");
   await ana.click(".interpret-this");
@@ -628,28 +612,27 @@ try {
   await ana.shot("14-add");
   await ana.click("#add-evidence:not(:disabled)");
   await ana.click(".interpreted .link", "What is trust?");
-  await ana.quote("one nurse who listened");
-  await ana.find("mark.quoted", "one nurse who listened");
-  await ana.click("mark.quoted");
-  await ana.find("aside .quoted-in", "What is trust?");
-  await ana.shot("15-quoted");
+  await ana.find(".interpretation .passages li", "one nurse who listened");
+  await ana.click("mark.bears", "one nurse who listened");
+  await ana.find("aside .interpreted .link", "What is trust?");
+  await ana.shot("15-added");
   await ana.shot("16-writing");
   // Other programs get what people see. Cut and pasted in Relecta, links stay links.
   const whole = await textOf(ana);
   await ana.click("#writing .cm-line");
   for (const letter of "axv") await ana.control(letter);
-  await ana.find("#writing .chip.passage", "Interview 1, p. 2");
+  await ana.find("#writing .chip.code", "Barriers");
   assert.equal((await textOf(ana)).trim(), whole.trim());
   for (const letter of "ac") await ana.control(letter);
   await ana.open("[aria-label='New code']");
   await ana.control("v");
   const pasted = await ana.run("return document.querySelector(\"[aria-label='New code']\").value");
-  assert.match(pasted, /one nurse who listened.*— Interview 1, p\. 2/);
+  assert.match(pasted, /Compare Barriers/);
   assert(!pasted.includes("relecta:") && !pasted.includes(">"));
   await ana.control("a");
   await ana.press("\uE003");
-  await ana.click(".chip.passage", "Interview 1, p. 2");
-  await ana.find("mark.quoted[aria-pressed=true]", "one nurse who listened");
+  await ana.click(".interpretation .passages button", "one nurse who listened");
+  await ana.find("mark.bears[aria-pressed=true]", "one nurse who listened");
   await ana.open(".codes button", "Barriers");
   await ana.click(".mentioned button", "What is trust?");
 
@@ -661,8 +644,8 @@ try {
   await ana.open(".interpretations button", "What is trust?");
   await ana.find(".chip.code", "Closed doors");
 
-  // The source opens beside it, and passages can be added and quoted from there.
-  await ana.click(".chip.passage", "Interview 1, p. 2");
+  // The source opens beside it, and passages can be added from there.
+  await ana.click(".interpretation .passages button", "one nurse who listened");
   await ana.find("main.split .text", "I started to trust her");
   await ana.write("\uE007\uE007Being heard comes first.\uE007");
   // An empty line just started survives saving by itself.
@@ -673,13 +656,9 @@ try {
   await ana.click(".interpret-this");
   await ana.choose("#interpret-as", "What is trust?");
   await ana.click("#add-evidence:not(:disabled)");
-  await ana.quote("could ask questions");
-  await ana.press("But is asking the same as trusting?");
-  await ana.find("mark.quoted", "could ask questions");
-  assert.match(
-    await textOf(ana),
-    /first\.\nThen trust follows\.\n\ncould ask questions\nInterview 1, p\. 2\n\nBut is asking the same as trusting\?$/,
-  );
+  await ana.find(".interpretation .passages li", "could ask questions");
+  await ana.find("mark.bears", "could ask questions");
+  assert.match(await textOf(ana), /first\.\nThen trust follows\.$/);
 
   // She says what a passage means to the person who said it, and then returns to it.
   await ana.select("should not depend on luck");
@@ -700,7 +679,7 @@ try {
   await ana.find("main:not(.split) .interpreted li:nth-child(2)", "thanking");
   await ana.shot("19-passage");
 
-  // Ben sees the quote and the link too, by touch-sized screen.
+  // Ben sees the passage and the link too, by touch-sized screen.
   await ana.share();
   await carry(ana, ben);
   await ben.find(".chip.code", "Closed doors");
@@ -709,8 +688,8 @@ try {
   assert(!inFolder(ben).includes("Doubts"));
   assert(!inFolder(ben).includes("too quick"));
   await ben.shot("17-writing-narrow");
-  await ben.click(".chip.passage");
-  await ben.find("main.split mark.quoted", "one nurse who listened");
+  await ben.click(".interpretation .passages button", "one nurse who listened");
+  await ben.find("main.split mark.bears", "one nurse who listened");
 
   // His text stays in view. What is known about the passage takes its place when asked for.
   await ben.shot("33-behind-narrow");

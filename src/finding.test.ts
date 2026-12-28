@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Source } from "./api";
-import { quoteBlock, writeLink } from "./links";
+import { writeLink } from "./links";
 import { around, find, fold, shownText } from "./finding";
 
 const look = (text: string, query: string) =>
@@ -24,7 +24,7 @@ const source = { id: A, title: "Interview 1", length: 100, pages: [0] } as Sourc
 const names = { codes: [], sources: [source], interpretations: [] };
 
 test("interpretations are searched as they are shown", () => {
-  const text = `See 😀 this:\n\n${quoteBlock("never felt\nsafe", source, 4, 9)}\n\nLater ${writeLink("Hush", { kind: "interpretation", id: A })} on`;
+  const text = `See 😀 this:\n\n> never felt\n> safe\n> ${writeLink("Interview 1", { kind: "passage", id: A, start: 4, end: 9 })}\n\nLater ${writeLink("Hush", { kind: "interpretation", id: A })} on`;
   const { shown, stored } = shownText(text, names);
   const hit = (query: string) => {
     const [first] = find(shown, fold(shown), query);

@@ -11,10 +11,10 @@ import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } 
 import { FolderChoice } from "./Folders";
 import { FromFile } from "./FromFile";
 import { HINT, titled } from "./interpret";
-import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
+import { mentionedIn, placeName, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PrivateChoice } from "./PassagePanel";
-import { dragPassage, TextEditor } from "./TextEditor";
+import { TextEditor } from "./TextEditor";
 import { ReadText } from "./ReadText";
 import { recall, remember } from "./typed";
 import { Dialog, Menu, TitleField, when } from "./ui";
@@ -375,12 +375,7 @@ function EvidenceFor(props: Linked) {
   const item = (e: Evidence) => {
     const source = snap.sources.find((s) => s.id === e.source);
     return (
-      <li
-        key={e.id}
-        draggable={source !== undefined}
-        title={source && "Drag it into the text to quote it"}
-        onDragStart={(d) => source && dragPassage(d, quoteBlock(e.quote, source, e.start, e.end))}
-      >
+      <li key={e.id}>
         <button onClick={() => props.onOpenPassage(e.source, e.start, e.coder)}>
           <q>{e.quote}</q>
           <small>

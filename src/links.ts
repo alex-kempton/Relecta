@@ -4,6 +4,8 @@
 //   [Trust](relecta:code/<id>)
 //   [interpretation](relecta:interpretation/<id>)
 //   [Interview 1, p. 2](relecta:passage/<source>/<start>-<end>)
+// Links to passages, below their words on lines that start with ">", are only in
+// texts from before December 2026. They are still shown, but no longer made.
 
 import type { Interpretation, Snapshot, Source } from "./api";
 
@@ -57,49 +59,6 @@ export function withoutLinks(text: string): string {
 export function placeName(source: Source, start: number): string {
   if (source.pages.length < 2) return source.title;
   return `${source.title}, p. ${source.pages.filter((p) => p <= start).length}`;
-}
-
-/** A passage as a block of its own, with a link back to it. */
-export function quoteBlock(
-  quote: string,
-  source: Source,
-  start: number,
-  end: number,
-): string {
-  const lines = quote.split("\n").map((line) => `> ${line}`.trimEnd());
-  const link = writeLink(placeName(source, start), { kind: "passage", id: source.id, start, end });
-  return `${lines.join("\n")}\n> ${link}`;
-}
-
-/**
- * How to put a block after the paragraph or quote around `at`, with an empty
- * line on either side. `cursor` is where to continue writing.
- */
-export function insertBlock(text: string, at: number, block: string) {
-  const lineEnd = (from: number) => {
-    const end = text.indexOf("\n", from);
-    return end < 0 ? text.length : end;
-  };
-  let from = lineEnd(at);
-  // Never in the middle of another quote.
-  if (text[text.lastIndexOf("\n", at - 1) + 1] === ">") {
-    while (text[from + 1] === ">") from = lineEnd(from + 1);
-  }
-  const before = text.slice(0, from);
-  const after = text.slice(from);
-  const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-  const tail = after.trim()
-    ? // A line of its own to write on, or words would run into what follows.
-      after.startsWith("\n\n") ? "\n\n" : "\n\n\n"
-    : after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
-  const insert = lead + block + tail;
-  return { from, insert, cursor: from + lead.length + block.length + 2 };
-}
-
-/** Where a block goes that is dropped at `at`, or above everything. */
-export function dropBlock(text: string, at: number, above: boolean, block: string) {
-  if (!above || !text.trim()) return insertBlock(text, at, block);
-  return { from: 0, insert: `${block}\n\n`, cursor: block.length + 2 };
 }
 
 export type Names = Pick<Snapshot, "codes" | "sources" | "interpretations">;
@@ -182,28 +141,11 @@ export function forElsewhere(text: string, names: Names): { plain: string; html:
   };
 }
 
-/** Interpretations that link to something. Quoting a passage mentions its source too. */
+/** Interpretations that link to something. A link to a passage mentions its source too. */
 export function mentionedIn(all: Interpretation[], kind: Named, id: string): Interpretation[] {
   return all.filter((i) =>
     findLinks(i.text).some(
       ({ target: t }) => t.id === id && (t.kind === kind || (kind === "source" && t.kind === "passage")),
-    ),
-  );
-}
-
-export interface Quoted {
-  by: Interpretation;
-  start: number;
-  end: number;
-}
-
-/** Passages of a source that interpretations quote. */
-export function quotedPassages(all: Interpretation[], source: Source): Quoted[] {
-  return all.flatMap((by) =>
-    findLinks(by.text).flatMap(({ target: t }) =>
-      t.kind === "passage" && t.id === source.id && t.start < t.end && t.end <= source.length
-        ? [{ by, start: t.start, end: t.end }]
-        : [],
     ),
   );
 }

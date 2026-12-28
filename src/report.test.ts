@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Snapshot } from "./api";
 import { makeDocx } from "./docx";
-import { quoteBlock, writeLink } from "./links";
+import { writeLink } from "./links";
 import { report } from "./report";
 
 const id = (n: number) => String(n).repeat(64);
@@ -16,7 +16,7 @@ const snap = {
     { id: SECRET, title: "Doubts about Ben", text: "Too quick?\n", heads: {} },
     {
       id: ONE, title: "Being heard", folder: FOLDER, heads: {},
-      text: `See ${writeLink("x", { kind: "interpretation", id: SECRET! })}.\n\n${quoteBlock("I never felt safe", source as never, 60, 70)}\n`,
+      text: `See ${writeLink("x", { kind: "interpretation", id: SECRET! })}.\n\n> I never felt safe\n> ${writeLink("x", { kind: "passage", id: INTERVIEW!, start: 60, end: 70 })}\n`,
     },
   ],
   private: [SECRET],

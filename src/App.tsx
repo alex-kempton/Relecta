@@ -174,7 +174,7 @@ export function App() {
     go(view?.kind === "source" ? { ...view, beside: id, spot: undefined } : { kind: "interpretation", id });
   /** From an interpretation, sources open beside it. */
   const follow = (from: string) => (target: Target) => {
-    if (target.kind === "passage") openSource(target.id, target.start, from);
+    if (target.kind === "passage") openSource(target.id, target.start, from, target.end);
     else if (target.kind === "source") openSource(target.id, undefined, from);
     else if (target.kind === "interpretation") openInterpretation(target.id);
     else go({ kind: "code", id: target.id });

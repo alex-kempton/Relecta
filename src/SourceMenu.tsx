@@ -129,7 +129,7 @@ export function SourceMenu(props: { snap: Snapshot; run: Run; onSnap: (snap: Sna
         <Dialog title={`Delete “${going.title}”?`} onClose={() => setAsking(null)}>
           <p>
             {going.note ? "The field note" : "The PDF"}, with all codes and links to interpretations in it, is deleted
-            from this computer for good. Interpretations that quote it keep the words they quoted, so check those too.
+            from this computer for good. Words from it that are in the text of an interpretation stay there, so check those too.
           </p>
           <div className="actions">
             <button onClick={() => setAsking(null)}>Keep it</button>

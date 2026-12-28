@@ -73,7 +73,7 @@ export function NoteView(props: {
         </span>
       </div>
       <p className="hint">
-        A field note in draft, on this computer only. Once you finish it, it becomes a PDF that you can code, quote and link
+        A field note in draft, on this computer only. Once you finish it, it becomes a PDF that you can code and link
         like any other source.
       </p>
       <div className="row when-where">
