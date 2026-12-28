@@ -4,7 +4,6 @@ import type { Run } from "./App";
 import { api, problem, type Snapshot } from "./api";
 import { EXTRACTOR, readPdf, type Read } from "./pdf";
 import { dress, PdfPages, usePdf, type Layer } from "./PdfPages";
-import { Dialog } from "./ui";
 
 /** Look at a PDF, and check it for names, before it is added. */
 export function Importer(props: {
@@ -23,7 +22,6 @@ export function Importer(props: {
   const [failed, setFailed] = useState<string | null>(null);
   const [title, setTitle] = useState(file.name.replace(/\.pdf$/i, ""));
   const [find, setFind] = useState("");
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const view = useRef<HTMLElement>(null);
 
@@ -52,6 +50,18 @@ export function Importer(props: {
       current = false;
     };
   }, [pdf]);
+
+  const add = async () => {
+    if (!read || !pdf) return;
+    setBusy(true);
+    const added = await run(async () => {
+      // Exactly the file that was looked at, also if another was opened just before.
+      await api.holdFile(await pdf.getData());
+      return api.addSource({ title, pages: read.pages, extractor: EXTRACTOR });
+    });
+    setBusy(false);
+    if (added) props.onAdded(...added);
+  };
 
   const blank = read ? read.shown.filter((t) => !t.trim()).length : 0;
   const usable = read !== null && read.pages.some((p) => p.trim());
@@ -91,19 +101,19 @@ export function Importer(props: {
             {props.number} of {props.of}
           </span>
         )}
-        <button onClick={props.onCancel}>{props.number < props.of ? "Cancel all" : "Cancel"}</button>
+        <button disabled={busy} onClick={props.onCancel}>{props.number < props.of ? "Cancel all" : "Cancel"}</button>
         {props.number < props.of && (
-          <button id="skip-file" onClick={props.onSkip}>
+          <button id="skip-file" disabled={busy} onClick={props.onSkip}>
             Skip this one
           </button>
         )}
         <button
           className="primary"
           id="add-source"
-          disabled={!usable || !title.trim()}
-          onClick={() => setConfirming(true)}
+          disabled={!usable || !title.trim() || busy}
+          onClick={add}
         >
-          Add source…
+          Add source
         </button>
       </header>
       <div className="checks">
@@ -119,9 +129,9 @@ export function Importer(props: {
         ) : (
           <>
             <p className="warning">
-              Colleagues get this file itself, with everything in it. Relecta can't take names out of a
-              PDF, so do that first, in the document it was made from. Black boxes drawn over words often leave the
-              words underneath.
+              Once you share, colleagues get this file itself, with everything in it, and it can't be taken
+              back. Until then, you can still remove it. Relecta can't take names out of a PDF, so do that first,
+              in the document it was made from. Black boxes drawn over words often leave the words underneath.
             </p>
             <div className="find">
               <input
@@ -184,36 +194,6 @@ export function Importer(props: {
         )}
       </div>
       <article className="paper" ref={view}>{pdf && <PdfPages pdf={pdf} paint={paint} />}</article>
-      {confirming && read && pdf && (
-        <Dialog title="Add this PDF?" onClose={() => setConfirming(false)}>
-          <p>
-            Once you share, everyone in the project gets this file as it is now, and it can't be taken back
-            or replaced. Until then, you can still remove it.
-          </p>
-          <p>Are all names and other identifying details gone, or are you allowed to share them?</p>
-          <div className="actions">
-            <button onClick={() => setConfirming(false)}>Keep checking</button>
-            <button
-              className="primary"
-              id="add-now"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                const added = await run(async () => {
-                  // Exactly the file that was looked at, also if another was opened just before.
-                  await api.holdFile(await pdf.getData());
-                  return api.addSource({ title, pages: read.pages, extractor: EXTRACTOR });
-                });
-                setBusy(false);
-                setConfirming(false);
-                if (added) props.onAdded(...added);
-              }}
-            >
-              Add it
-            </button>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

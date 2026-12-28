@@ -208,7 +208,6 @@ class Person {
   async addPdf(path) {
     await this.type(".file-button input", path);
     await this.click("#add-source:not(:disabled)");
-    await this.click("#add-now");
     await this.find(".text .textLayer");
   }
   /** Begin or end dragging files. The system itself hands over the files, which can't be done from here. */
@@ -363,7 +362,6 @@ try {
   await ana.find("#found", "Not found");
   await ana.find(".checks", "Patient Experience Study");
   await ana.click("#add-source:not(:disabled)");
-  await ana.click("#add-now");
   await ana.find(".text .picture canvas");
 
   // Headers can't be coded. Everything else can.
@@ -1012,7 +1010,6 @@ try {
   await cy.click("#skip-file");
   await cy.find("#which-file", "3 of 3");
   await cy.click("#add-source:not(:disabled)");
-  await cy.click("#add-now");
   await cy.find(".text .textLayer", "I never felt safe");
   await cy.find("body:has(.drop-zone.large[hidden])");
   // What was stored is the file that was checked, and only that one.
