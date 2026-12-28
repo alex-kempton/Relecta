@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Interpretation, Source } from "./api";
-import { addBlock, describe as describeTarget, dropBlock, findLinks, forElsewhere, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
+import { describe as describeTarget, dropBlock, findLinks, forElsewhere, insertBlock, mentionedIn, quoteBlock, quotedPassages, withoutLinks, writeLink } from "./links";
 
 const A = "1".repeat(64);
 const B = "2".repeat(64);
@@ -25,8 +25,8 @@ test("only links to things in the project count", () => {
   expect(findLinks(`[x](https://evil.example) [x](relecta:code/../../etc) [x](relecta:run/${A})`)).toEqual([]);
 });
 
-test("a quote is added as a block with a link back", () => {
-  const text = addBlock("Idea\n", quoteBlock("two\nlines", source, 45, 54));
+test("a quote is a block with a link back", () => {
+  const text = `Idea\n\n${quoteBlock("two\nlines", source, 45, 54)}\n\n`;
   expect(text).toBe(`Idea\n\n> two\n> lines\n> [Interview (1), p. 2](relecta:passage/${A}/45-54)\n\n`);
   expect(quotedPassages([writing(text)], source)).toMatchObject([{ start: 45, end: 54 }]);
   expect(mentionedIn([writing(text)], "source", A)).toHaveLength(1);

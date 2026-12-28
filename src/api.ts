@@ -15,6 +15,7 @@ export interface Source {
   added_at: string;
   /** For a field note that was written in Relecta. */
   note: { date: string; place: string } | null;
+  folder?: string;
 }
 export type Field =
   | "name" | "definition" | "colour" | "parent"
@@ -32,8 +33,8 @@ export interface CodeEdit {
   colour: string;
   parent: string | null;
 }
-/** For codes or for interpretations, never both. */
-export type Holds = "codes" | "interpretations";
+/** What a folder is for. */
+export type Holds = "codes" | "interpretations" | "sources";
 export interface Folder {
   id: string;
   name: string;
@@ -72,8 +73,7 @@ export interface Interpretation extends InterpretationEdit {
   heads: Heads;
   kept: KeptDespite | null;
 }
-export type Bearing = "supports" | "challenges" | "unsure";
-/** A passage that bears on an interpretation. */
+/** A passage that was added to an interpretation. */
 export interface Evidence {
   id: string;
   interpretation: string;
@@ -82,7 +82,7 @@ export interface Evidence {
   start: number;
   end: number;
   quote: string;
-  bearing: Bearing;
+  /** What was said about it, if anything. */
   why: string;
   created_at: string;
 }
@@ -229,9 +229,9 @@ export const api = {
   deleteFolder: (id: string) => invoke<Snapshot>("delete_folder", { id }),
   /** Put a code or interpretation in a folder, or in none. */
   putInFolder: (item: string, folder: string | null) => invoke<Snapshot>("put_in_folder", { item, folder }),
-  addEvidence: (
-    interpretation: string, source: string, start: number, end: number, quote: string, bearing: Bearing, why: string,
-  ) => invoke<Snapshot>("add_evidence", { interpretation, source, start, end, quote, bearing, why }),
+  addEvidence: (interpretation: string, source: string, start: number, end: number, quote: string, why: string) =>
+    // How a passage bears on it is part of the project format, but no longer asked or shown.
+    invoke<Snapshot>("add_evidence", { interpretation, source, start, end, quote, bearing: "unsure", why }),
   removeEvidence: (id: string) => invoke<Snapshot>("remove_evidence", { id }),
   addNote: (note: NoteText) => invoke<[string, Snapshot]>("add_note", { note }),
   updateNote: (id: string, note: NoteText) => invoke<Snapshot>("update_note", { id, note }),

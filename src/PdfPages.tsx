@@ -325,45 +325,6 @@ export function dress<T>(
   }
 }
 
-/** Put the signs of marks in the margin, like a reader's notes, so that they cover no words. */
-export function signs(layer: Layer) {
-  const old = layer.box.querySelector(".signs");
-  const marks = [...layer.box.querySelectorAll<HTMLElement>("mark[data-signs]")];
-  if (marks.length === 0) return old?.remove();
-  const page = layer.box.getBoundingClientRect();
-  const lines = layer.parts.map((p) => p.element.getBoundingClientRect()).filter((r) => r.width > 0);
-  const rows: { middle: number; left: number; signs: Set<string> }[] = [];
-  for (const mark of marks) {
-    const { top, bottom } = mark.getClientRects()[0] ?? mark.getBoundingClientRect();
-    const middle = (top + bottom) / 2;
-    let row = rows.find((r) => Math.abs(r.middle - middle) < (bottom - top) / 2);
-    if (!row) {
-      // Beside everything on that line.
-      const left = Math.min(...lines.filter((r) => r.top < middle && r.bottom > middle).map((r) => r.left));
-      rows.push((row = { middle, left: Number.isFinite(left) ? left : page.left, signs: new Set() }));
-    }
-    for (const sign of mark.dataset.signs!) row.signs.add(sign);
-  }
-  const box = document.createElement("div");
-  box.className = "signs";
-  box.ariaHidden = "true";
-  for (const row of rows) {
-    const note = document.createElement("div");
-    // In parts of the page, so that they stay in place when it gets another size.
-    note.style.top = `${((row.middle - page.top) / page.height) * 100}%`;
-    note.style.right = `${Math.min(97, (1 - (row.left - page.left) / page.width) * 100)}%`;
-    for (const sign of row.signs) {
-      const one = document.createElement("span");
-      one.className = "sign";
-      one.dataset.sign = sign;
-      note.append(one);
-    }
-    box.append(note);
-  }
-  if (old) old.replaceWith(box);
-  else layer.box.append(box);
-}
-
 /** The part of a page's words that is selected, if any. */
 export function selectedOn(layer: Layer, range: Range): { from: number; to: number } | null {
   const words = layer.box.querySelector(".textLayer");

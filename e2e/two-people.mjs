@@ -220,6 +220,35 @@ class Person {
       kind, css,
     );
   }
+  /** Drag a passage of the open interpretation below everything in its text. */
+  async quote(words) {
+    await this.find(".interpretation .passages li", words);
+    await this.run(
+      `const li = [...document.querySelectorAll(".interpretation .passages li")].find((l) => l.innerText.includes(arguments[0]));
+       const last = [...document.querySelectorAll("#writing .cm-line")].at(-1);
+       last.scrollIntoView({ block: "center" });
+       const { left, bottom } = last.getBoundingClientRect();
+       const dataTransfer = new DataTransfer();
+       const send = (to, kind) => to.dispatchEvent(
+         new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer, clientX: left + 30, clientY: bottom - 3 }));
+       send(li, "dragstart"); send(last, "dragover"); send(last, "drop"); send(li, "dragend")`,
+      words,
+    );
+    await this.find(".quote-line", words);
+  }
+  /** Right-click something in the list. */
+  async rightClick(css, text) {
+    const id = await this.find(css, text);
+    await this.call("POST", "/actions", {
+      actions: [{
+        type: "pointer", id: "mouse", parameters: { pointerType: "mouse" },
+        actions: [
+          { type: "pointerMove", duration: 50, x: 0, y: 0, origin: { [ELEMENT]: id } },
+          { type: "pointerDown", button: 2 }, { type: "pointerUp", button: 2 },
+        ],
+      }],
+    });
+  }
   /** Open something from the list, which narrow screens hide. */
   async open(css, text) {
     await this.find(".toggle");
@@ -591,19 +620,19 @@ try {
   await ana.find(".chip.code", "Barriers");
   assert.match(await ana.text("#writing"), /Compare Barriers/);
 
-  // She quotes an uncoded passage, and follows the links both ways.
+  // She adds an uncoded passage, quotes it, and follows the links both ways.
   await ana.open(".sources button", "Interview 1");
   await ana.select("one nurse who listened");
-  await ana.click(".picker .switch");
-  await ana.shot("14-quote");
-  await ana.type("#pick-code", "What is trust?\uE007");
-  await ana.find(".toast", "What is trust?");
+  await ana.click(".interpret-this");
+  await ana.choose("#interpret-as", "What is trust?");
+  await ana.shot("14-add");
+  await ana.click("#add-evidence:not(:disabled)");
+  await ana.click(".interpreted .link", "What is trust?");
+  await ana.quote("one nurse who listened");
   await ana.find("mark.quoted", "one nurse who listened");
   await ana.click("mark.quoted");
   await ana.find("aside .quoted-in", "What is trust?");
   await ana.shot("15-quoted");
-  await ana.click(".toast button", "Open");
-  await ana.find(".quote-line", "one nurse who listened");
   await ana.shot("16-writing");
   // Other programs get what people see. Cut and pasted in Relecta, links stay links.
   const whole = await textOf(ana);
@@ -632,7 +661,7 @@ try {
   await ana.open(".interpretations button", "What is trust?");
   await ana.find(".chip.code", "Closed doors");
 
-  // The source opens beside it, and quotes land where she is writing.
+  // The source opens beside it, and passages can be added and quoted from there.
   await ana.click(".chip.passage", "Interview 1, p. 2");
   await ana.find("main.split .text", "I started to trust her");
   await ana.write("\uE007\uE007Being heard comes first.\uE007");
@@ -641,8 +670,10 @@ try {
   await ana.find(".interpretation [role=status]", "Saved");
   await ana.press("Then trust follows.");
   await ana.select("could ask questions");
-  await ana.click(".picker .switch", "Quote beside");
-  await ana.find(".quote-line", "could ask questions");
+  await ana.click(".interpret-this");
+  await ana.choose("#interpret-as", "What is trust?");
+  await ana.click("#add-evidence:not(:disabled)");
+  await ana.quote("could ask questions");
   await ana.press("But is asking the same as trusting?");
   await ana.find("mark.quoted", "could ask questions");
   assert.match(
@@ -690,18 +721,15 @@ try {
   await ben.click(".halves button", "This passage");
   await ben.click(".close-details");
 
-  // He challenges hers, and it joins what she has.
+  // He adds to hers, and it joins what she has.
   await ben.click("mark.bears", "should not depend on luck");
   await ben.click("#interpret-this");
   await ben.choose("#interpret-as", "Care should be a rule.");
-  await ben.find("#add-evidence:disabled");
-  await ben.click(".interpret-form label", "challenges it");
   await ben.type("#evidence-why", "I hear anger here.");
   await ben.click("#add-evidence:not(:disabled)");
   await ben.find(".interpreted li:nth-child(3)", "Ben");
   await sleep(200);
   assert(await ben.visible(".text .focus"), "Ben can see the passage he is reading");
-  assert.deepEqual(await ben.run("return [...document.querySelectorAll('.signs .sign')].map((s) => s.dataset.sign)"), ["+", "−"]);
   await ben.shot("20-beside-narrow");
   await ben.share();
   await carry(ben, ana);
@@ -718,16 +746,15 @@ try {
   await ana.click("#add-evidence:not(:disabled)");
   await ana.find("mark.bears", "I never");
   await ana.open(".interpretations button", "Trust needs time.");
-  await ana.find(".interpretation h3", "Supports");
+  await ana.find(".interpretation .passages p", "It was the first week");
   await ana.share();
   await carry(ana, ben);
 
-  // Ben finds a challenge, by touch, and writes an interpretation of his own.
+  // Ben finds a passage against it, by touch, and writes an interpretation of his own.
   await ben.click(".close-details");
   await ben.touchSelect("one nurse who listened");
   await ben.click(".interpret-this");
   await ben.choose("#interpret-as", "Trust needs time.");
-  await ben.click(".interpret-form label", "challenges it");
   await ben.type("#evidence-why", "It took one person, not time");
   await ben.shot("26-interpret-narrow");
   await ben.click("#add-evidence:not(:disabled)");
@@ -747,7 +774,7 @@ try {
   await ben.click(".toggle");
   await ben.share();
   await carry(ben, ana);
-  await ana.find(".interpretation .challenges", "It took one person, not time");
+  await ana.find(".interpretation .passages", "It took one person, not time");
   await ana.find(".interpretations .folder", "one person who listens");
   // Ana puts another in it.
   await ana.choose("#folder", "About trust");
@@ -756,7 +783,7 @@ try {
 
   // Passages lead back to their place, and what is typed just before that stays.
   await ana.write("As she says herself.");
-  await ana.click(".interpretation .challenges .passages button", "one nurse who listened");
+  await ana.click(".interpretation .passages button", "one nurse who listened");
   await ana.find("mark.bears[aria-pressed=true]", "one nurse who listened");
   await ana.find("#writing", "As she says herself.");
   await ana.click("#close-writing");
@@ -769,11 +796,22 @@ try {
   await ana.click(".chip.interpretation", "one person who listens");
   await ana.find(".interpretation .mentioned", "What is trust?");
   await ana.shot("28-linked");
+  // She puts the source in a folder too, by right-clicking it. It is shared, so it can't be deleted.
+  await ana.click("[aria-label='New folder for sources']");
+  await ana.type("#folder-name", "Round one");
+  await ana.click("#save-folder:not(:disabled)");
+  await ana.find("body:not(:has(dialog))");
+  await ana.rightClick(".sources button", "Interview 1");
+  await ana.find(".source-menu:not(:has(#delete-source))", "can't be deleted");
+  await ana.shot("28-source-menu");
+  await ana.choose("#source-folder", "Round one");
+  await ana.find(".sources .folder li", "Interview 1");
   await ana.share();
   await carry(ana, ben);
   // Ben has the folder with both.
   await ben.click(".toggle");
   await ben.find(".interpretations .folder .tally", "2");
+  await ben.find(".sources .folder li", "Interview 1");
   await ben.shot("29-folder-narrow");
 
   // Ben writes a field note. Until it is finished, nobody else gets any of it.

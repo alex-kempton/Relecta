@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
-import { api, type Bearing, type Evidence, type Snapshot } from "./api";
-import { BEARING_SIGNS, BEARINGS, titled } from "./interpret";
+import { api, type Evidence, type Snapshot } from "./api";
+import { titled } from "./interpret";
 import { RemoveEvidence } from "./InterpretationView";
 import { recall, remember } from "./typed";
 import { when } from "./ui";
@@ -39,7 +39,7 @@ export function PassagePanel(
         <InterpretForm {...props} onDone={() => onAdding(false)} />
       ) : (
         <div className="row">
-          <button id="interpret-this" onClick={() => onAdding(true)}>Interpret…</button>
+          <button id="interpret-this" onClick={() => onAdding(true)}>Add to interpretation</button>
         </div>
       )}
       {evidence.length > 0 && <h2>Interpretations</h2>}
@@ -48,9 +48,6 @@ export function PassagePanel(
           const about = snap.interpretations.find((i) => i.id === e.interpretation);
           return (
             <li key={e.id}>
-              <small>
-                <span className="sign" aria-hidden="true">{BEARING_SIGNS[e.bearing]}</span> {BEARINGS[e.bearing]}:
-              </small>
               <button className="link" onClick={() => props.onOpen(e.interpretation)}>
                 {about?.title ?? "Unknown interpretation"}
               </button>
@@ -73,19 +70,15 @@ interface Draft {
   target: string;
   written: string;
   isPrivate: boolean;
-  bearing: Bearing | null;
   why: string;
 }
-const EMPTY: Draft = { target: "", written: "", isPrivate: false, bearing: "supports", why: "" };
+const EMPTY: Draft = { target: "", written: "", isPrivate: false, why: "" };
 
 /** Link a passage to an interpretation: a new one, or one that is there already. */
 function InterpretForm(props: Common & { source: string; passage: Passage; onDone: () => void }) {
   const { source, passage, snap, run, onSnap } = props;
   const key = `passage:${source}:${passage.start}-${passage.end}`;
-  const [draft, setDraft] = useState<Draft>(
-    // Something new is written because of this passage. How it bears on something else is for the reader to say.
-    () => recall(key, { ...EMPTY, bearing: null }) ?? EMPTY,
-  );
+  const [draft, setDraft] = useState<Draft>(() => recall(key, EMPTY) ?? EMPTY);
   const [busy, setBusy] = useState(false);
   const edit = (change: Partial<Draft>) => {
     const next = { ...draft, ...change };
@@ -93,7 +86,7 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
     remember(key, next.written.trim() || next.why.trim() || next.target ? next : null);
     setDraft(next);
   };
-  const { target, written, isPrivate, bearing, why } = draft;
+  const { target, written, isPrivate, why } = draft;
   const existing = snap.interpretations;
   return (
     <form
@@ -101,7 +94,7 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
       ref={(form) => form?.scrollIntoView({ block: "nearest" })}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy || !bearing) return;
+        if (busy) return;
         setBusy(true);
         const next = await run(async () => {
           let id = target;
@@ -113,7 +106,7 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
             onSnap(after);
             id = added;
           }
-          return api.addEvidence(id, source, passage.start, passage.end, passage.quote, bearing, why);
+          return api.addEvidence(id, source, passage.start, passage.end, passage.quote, why);
         });
         setBusy(false);
         if (!next) return;
@@ -122,16 +115,16 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
         props.onDone();
       }}
     >
-      <h2>Interpretation</h2>
+      <h2>Add to interpretation</h2>
       {existing.length > 0 && (
         <select
           id="interpret-as"
           aria-label="Which interpretation"
           value={target}
-          onChange={(e) => edit({ target: e.target.value, bearing: e.target.value ? null : "supports" })}
+          onChange={(e) => edit({ target: e.target.value })}
         >
           <option value="">New interpretation</option>
-          <optgroup label="Link it to">
+          <optgroup label="Add it to">
             {existing.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.title}
@@ -153,25 +146,16 @@ function InterpretForm(props: Common & { source: string; passage: Passage; onDon
           <PrivateChoice checked={isPrivate} onChange={(isPrivate) => edit({ isPrivate })} />
         </>
       )}
-      <fieldset className="choices">
-        <legend>This passage</legend>
-        {(Object.keys(BEARINGS) as Bearing[]).map((b) => (
-          <label key={b}>
-            <input type="radio" name="bearing" value={b} checked={bearing === b} onChange={() => edit({ bearing: b })} />
-            {b === "unsure" ? "matters, but I'm unsure how" : `${b} it`}
-          </label>
-        ))}
-      </fieldset>
       <textarea
         id="evidence-why"
         rows={2}
-        aria-label="Why"
-        placeholder="Why? (optional)"
+        aria-label="Comment"
+        placeholder="Comment (optional)"
         value={why}
         onChange={(e) => edit({ why: e.target.value })}
       />
       <div className="row">
-        <button className="primary" id="add-evidence" disabled={busy || !bearing || (!target && !written.trim())}>
+        <button className="primary" id="add-evidence" disabled={busy || (!target && !written.trim())}>
           Add
         </button>
         <button type="button" onClick={props.onDone}>

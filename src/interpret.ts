@@ -1,20 +1,8 @@
 // How interpretations are written down, and how they are shown.
 
-import type { Bearing, InterpretationEdit } from "./api";
+import type { InterpretationEdit } from "./api";
 
 export const HINT = "What something means to the people you study, or what you think is going on.";
-export const BEARINGS: Record<Bearing, string> = {
-  supports: "Supports",
-  challenges: "Challenges",
-  unsure: "Unsure",
-};
-/** Signs rather than colours, because colours are for codes. */
-export const BEARING_SIGNS: Record<Bearing, string> = {
-  supports: "+",
-  challenges: "−",
-  unsure: "?",
-};
-
 /** Just what can be edited. */
 export const editable = ({ order, title, text, status }: InterpretationEdit): InterpretationEdit => ({
   order, title, text, status,

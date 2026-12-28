@@ -28,7 +28,12 @@ const closedNow = (): string[] => {
 };
 
 /** A list in which things can be dragged from one folder to another. */
-export function Foldered<T extends Item>(props: Common & { items: T[]; children: (item: T) => ReactNode }) {
+export function Foldered<T extends Item>(props: Common & {
+  items: T[];
+  /** Holding a finger on something shows a menu, instead of dragging it. */
+  held?: boolean;
+  children: (item: T) => ReactNode;
+}) {
   const { snap, holds, run, onSnap, items } = props;
   const [closed, setClosed] = useState(closedNow);
   const [editing, setEditing] = useState<Folder | null>(null);
@@ -68,6 +73,9 @@ export function Foldered<T extends Item>(props: Common & { items: T[]; children:
       <li
         key={item.id}
         draggable={folders.length > 0}
+        onPointerDown={(e) => {
+          if (props.held) e.currentTarget.draggable = folders.length > 0 && e.pointerType === "mouse";
+        }}
         onDragStart={(e) => {
           e.dataTransfer.setData(kind, item.id);
           e.dataTransfer.effectAllowed = "move";
@@ -188,7 +196,7 @@ function FolderDialog(props: Common & { folder?: Folder; onAdded?: (id: string) 
 }
 
 /** Choose the folder of what is open, without dragging. */
-export function FolderChoice(props: Common & { item: Item }) {
+export function FolderChoice(props: Common & { item: Item; id?: string }) {
   const { item, snap, holds, run, onSnap } = props;
   const [adding, setAdding] = useState(false);
   const put = async (folder: string | null) => {
@@ -200,7 +208,7 @@ export function FolderChoice(props: Common & { item: Item }) {
       <label>
         Folder{" "}
         <select
-          id="folder"
+          id={props.id ?? "folder"}
           value={item.folder ?? ""}
           onChange={(e) => (e.target.value === "new" ? setAdding(true) : void put(e.target.value || null))}
         >

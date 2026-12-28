@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { HistoryList, type Run } from "./App";
 import {
   api,
-  type Bearing,
   type Evidence,
   type HistoryEntry,
   type Interpretation,
@@ -11,11 +10,11 @@ import {
 import { DecisionCard, decisionOn, KeptCard, shownVersion, whose, type Before } from "./Decisions";
 import { FolderChoice } from "./Folders";
 import { FromFile } from "./FromFile";
-import { BEARING_SIGNS, BEARINGS, HINT, titled } from "./interpret";
+import { HINT, titled } from "./interpret";
 import { mentionedIn, placeName, quoteBlock, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PrivateChoice } from "./PassagePanel";
-import { dragPassage, TextEditor, type Insert } from "./TextEditor";
+import { dragPassage, TextEditor } from "./TextEditor";
 import { ReadText } from "./ReadText";
 import { recall, remember } from "./typed";
 import { Dialog, Menu, TitleField, when } from "./ui";
@@ -37,7 +36,6 @@ export function InterpretationView(props: {
   snap: Snapshot;
   run: Run;
   flush: RefObject<(() => Promise<boolean>) | null>;
-  insert: RefObject<Insert | null>;
   onSnap: (snap: Snapshot) => void;
   onDeleted: () => void;
   onOpen: (target: Target) => void;
@@ -273,7 +271,6 @@ export function InterpretationView(props: {
       <div className={wide ? "columns wide" : "columns"} ref={columns}>
         <div className="about">
           <TextEditor
-            insert={props.insert}
             text={text}
             names={snap}
             onChange={(text) => edit({ text })}
@@ -371,7 +368,7 @@ interface Linked {
   onOpenPassage: (source: string, at: number, coder: string) => void;
 }
 
-/** The passages linked to an interpretation: always everyone's, so that no challenge is overlooked. */
+/** The passages linked to an interpretation: always everyone's, so that none is overlooked. */
 function EvidenceFor(props: Linked) {
   const { interpretation, snap } = props;
   const all = snap.evidence.filter((e) => e.interpretation === interpretation.id);
@@ -400,21 +397,10 @@ function EvidenceFor(props: Linked) {
     <>
       {all.length === 0 && (
         <p className="hint">
-          No passages yet. Select words in a source and choose “Interpret…”.
+          No passages yet. Select words in a source and choose “Add to interpretation”.
         </p>
       )}
-      {(Object.keys(BEARINGS) as Bearing[]).map((bearing) => {
-        const here = all.filter((e) => e.bearing === bearing);
-        if (here.length === 0) return null;
-        return (
-          <div key={bearing} className={bearing}>
-            <h3>
-              <span className="sign" aria-hidden="true">{BEARING_SIGNS[bearing]}</span> {BEARINGS[bearing]}
-            </h3>
-            <ul className="passages">{here.map(item)}</ul>
-          </div>
-        );
-      })}
+      <ul className="passages">{all.map(item)}</ul>
     </>
   );
 }

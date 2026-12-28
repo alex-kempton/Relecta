@@ -71,12 +71,6 @@ export function quoteBlock(
   return `${lines.join("\n")}\n> ${link}`;
 }
 
-/** Add a block to the end of a text. */
-export function addBlock(text: string, block: string): string {
-  const before = text.trimEnd();
-  return `${before}${before ? "\n\n" : ""}${block}\n\n`;
-}
-
 /**
  * How to put a block after the paragraph or quote around `at`, with an empty
  * line on either side. `cursor` is where to continue writing.

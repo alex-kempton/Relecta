@@ -36,7 +36,7 @@ export function FieldNotes(props: {
         ))}
         {finished.map((s) => (
           <li key={s.id}>
-            <button aria-current={current === s.id ? "true" : undefined} onClick={() => props.onOpenSource(s.id)}>
+            <button data-source={s.id} aria-current={current === s.id ? "true" : undefined} onClick={() => props.onOpenSource(s.id)}>
               <span className="label">{s.title}</span>
               <span className="tally">{day(s.date)}</span>
             </button>

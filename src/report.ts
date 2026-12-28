@@ -1,6 +1,6 @@
 // What goes into a Word document.
 
-import type { Bearing, Snapshot } from "./api";
+import type { Snapshot } from "./api";
 import { flatten } from "./CodeTree";
 import { decisionOn, shownVersion } from "./Decisions";
 import type { Paragraph } from "./docx";
@@ -13,12 +13,6 @@ export interface Wanted {
   passages: boolean;
   codes: boolean;
 }
-
-const BEARS: Record<Bearing, string> = {
-  supports: "Passages that support it",
-  challenges: "Passages that challenge it",
-  unsure: "Passages that matter, but it is unsure how",
-};
 
 /** As in the list: folder by folder, then the rest. */
 export function inOrder<T extends { folder?: string }>(items: T[], snap: Snapshot): T[] {
@@ -67,14 +61,12 @@ export function report(snap: Snapshot, wanted: Wanted, date: string): Paragraph[
       lines.forEach((text) => out.push({ style: quote ? (text.startsWith("— ") ? "Citation" : "Quote") : "Normal", text }));
     }
     if (!wanted.passages) continue;
-    for (const bearing of Object.keys(BEARS) as Bearing[]) {
-      const here = snap.evidence.filter((e) => e.interpretation === i.id && e.bearing === bearing).sort(byPlace);
-      if (here.length) out.push({ style: "Heading3", text: BEARS[bearing] });
-      for (const e of here) {
-        passage(e, "added");
-        // Links in it are named like those in texts.
-        for (const { lines } of blocks(e.why, names)) lines.forEach((text) => out.push({ style: "Normal", text }));
-      }
+    const linked = snap.evidence.filter((e) => e.interpretation === i.id).sort(byPlace);
+    if (linked.length) out.push({ style: "Heading3", text: "Passages" });
+    for (const e of linked) {
+      passage(e, "added");
+      // Links in it are named like those in texts.
+      for (const { lines } of blocks(e.why, names)) lines.forEach((text) => out.push({ style: "Normal", text }));
     }
   }
 

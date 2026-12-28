@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { alignPage, isFound, passageOf, runsOn, type Aligned } from "./align";
 import type { Run } from "./App";
-import { api, problem, type Bearing, type Coding, type Evidence, type Interpretation, type Snapshot, type Source } from "./api";
+import { api, problem, type Coding, type Evidence, type Snapshot, type Source } from "./api";
 import { flatten, nextColour } from "./CodeTree";
-import { shownVersion } from "./Decisions";
-import { BEARING_SIGNS, titled } from "./interpret";
-import { addBlock, mentionedIn, quoteBlock, quotedPassages, type Quoted } from "./links";
+import { mentionedIn, quotedPassages, type Quoted } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
-import { dress, PagesFooter, PdfPages, selectedOn, signs, usePdf, type Layer } from "./PdfPages";
+import { dress, PagesFooter, PdfPages, selectedOn, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
 import { forgetAbout } from "./typed";
 import { Dialog } from "./ui";
@@ -26,12 +23,9 @@ interface Picked {
 /** Something marked in the text. */
 type Mark = { id: string; start: number; end: number } & (
   | { kind: "coding"; coding: Coding }
-  | { kind: "evidence"; bearing: Bearing }
+  | { kind: "evidence" }
   | { kind: "quoted"; quoted: Quoted }
 );
-
-// What was last quoted into, offered first next time.
-let lastQuoted: string | null = null;
 
 /** The most specific of some overlapping passages. */
 function shortest(marks: Mark[]): { start: number; end: number } | null {
@@ -83,8 +77,6 @@ export function Reader(props: {
   tools: ReactNode;
   /** The sidebar about a passage. */
   details: SideBar;
-  /** Quote straight into what is open beside this. */
-  quoteBeside?: (block: string, focus: boolean) => Promise<void>;
   onSnap: (snap: Snapshot) => void;
   onOpen: (id: string) => void;
   /** A finished field note is being written in again. */
@@ -101,8 +93,7 @@ export function Reader(props: {
   const [zoom, setZoom] = useState(0);
   /** Where one is below the other, the details are behind what is being written. */
   const [behind, setBehind] = useState(false);
-  const [asking, setAsking] = useState<"remove" | "reopen" | null>(null);
-  const [quotedIn, setQuotedIn] = useState<Interpretation | null>(null);
+  const [asking, setAsking] = useState(false);
   // Selected by touch, waiting for the "Code this" button.
   const [touched, setTouched] = useState<Picked | null>(null);
   // Selected something that isn't in the text, such as a header.
@@ -128,7 +119,7 @@ export function Reader(props: {
   const marks = useMemo<Mark[]>(
     () => [
       ...codings.map((c) => ({ kind: "coding" as const, id: c.id, start: c.start, end: c.end, coding: c })),
-      ...evidence.map((e) => ({ kind: "evidence" as const, id: e.id, start: e.start, end: e.end, bearing: e.bearing })),
+      ...evidence.map((e) => ({ kind: "evidence" as const, id: e.id, start: e.start, end: e.end })),
       ...quotedPassages(snap.interpretations, source).map((q) => ({
         kind: "quoted" as const,
         id: `${q.by.id}:${q.start}-${q.end}`,
@@ -183,11 +174,6 @@ export function Reader(props: {
   }, []);
   useEffect(press, [press, shown]);
 
-  /** Where each mark begins, as counted in `text`. */
-  const begin = useMemo(
-    () => new Map(spans.flatMap(({ item, start }) => (typeof item === "string" ? [] : [[item.id, start] as const]))),
-    [spans],
-  );
   const paint = useCallback(
     (layer: Layer) => {
       if (text === null) return;
@@ -232,10 +218,6 @@ export function Reader(props: {
             // Along the top, because codes are along the bottom.
             ...(names.includes("bears") ? ["inset 0 2px #37443f"] : []),
           ].join(", ");
-          const signs = here.flatMap((m) =>
-            first && m.kind === "evidence" && begin.get(m.id) === at ? [BEARING_SIGNS[m.bearing]] : [],
-          );
-          if (signs.length) mark.dataset.signs = [...new Set(signs)].join("");
           if (first && focused?.start === at && focus) mark.dataset.focus = String(focus.start);
           if (here.length) {
             const begins = first && here.find((m) => toCodePoints(text, at) === m.start);
@@ -248,11 +230,10 @@ export function Reader(props: {
           return mark;
         },
       );
-      signs(layer);
       press();
       reach();
     },
-    [text, spans, begin, starts, colours, focus, focused, press, reach],
+    [text, spans, starts, colours, focus, focused, press, reach],
   );
 
   const ready = text !== null;
@@ -303,7 +284,6 @@ export function Reader(props: {
     setUnknown(selection === "unknown");
     if (!selection || selection === "unknown") return;
     setTouched(null);
-    setQuotedIn(null);
     setPicked(selection);
     window.getSelection()?.removeAllRanges();
   };
@@ -351,44 +331,6 @@ export function Reader(props: {
     openDetails();
   };
 
-  /** Quote the selection in what is open beside this. */
-  const quoteHere = async () => {
-    if (!picked || !props.quoteBeside) return;
-    const { start, end } = picked;
-    const block = quoteBlock(
-      text.slice(start, end), source, toCodePoints(text, start), toCodePoints(text, end),
-    );
-    // It has to be there before the cursor can go to it.
-    flushSync(() => {
-      setPicked(null);
-      setBehind(true);
-    });
-    await props.quoteBeside(block, pointer.current === "mouse");
-  };
-
-  /** Quote the selection in an interpretation, or in a new one with the given title. */
-  const quote = async (into: Interpretation | { create: string }) => {
-    if (!picked) return;
-    const { start, end } = picked;
-    const [from, to] = [toCodePoints(text, start), toCodePoints(text, end)];
-    const block = quoteBlock(text.slice(start, end), source, from, to);
-    const done = await run(async () => {
-      if ("create" in into) {
-        const { title, text } = titled(into.create);
-        return api.addInterpretation(title, addBlock(text, block), false);
-      }
-      const { heads, ...now } = shownVersion(into, snap);
-      const [, after] = await api.updateInterpretation(into.id, { ...now, text: addBlock(now.text, block) }, now, heads);
-      return [into.id, after] as const;
-    });
-    setPicked(null);
-    if (!done) return;
-    const [id, next] = done;
-    lastQuoted = id;
-    onSnap(next);
-    setQuotedIn(next.interpretations.find((i) => i.id === id) ?? null);
-  };
-
   /** Show what is marked where someone clicked. */
   const show = (target: EventTarget) => {
     const ids = (target as Element).closest<HTMLElement>("mark[data-ids]")?.dataset.ids?.split(" ");
@@ -409,7 +351,7 @@ export function Reader(props: {
   const marked = [...snap.codings, ...snap.evidence].some((x) => x.source === source.id);
   const reopen = async () => {
     const done = await run(() => api.reopenNote(source.id));
-    setAsking(null);
+    setAsking(false);
     if (done) forgetAbout(source.id);
     if (done) props.onReopened(...done);
   };
@@ -422,15 +364,12 @@ export function Reader(props: {
         <div>
           <h1>{source.title}</h1>
           <MentionedIn by={mentionedIn(snap.interpretations, "source", source.id)} onOpen={props.onOpen} />
-          {snap.unsent.includes(source.id) && (
+          {source.note && snap.unsent.includes(source.id) && (
             <p className="unsent">
               Not shared yet.{" "}
-              {source.note && (
-                <button id="reopen" onClick={() => (marked ? setAsking("reopen") : void reopen())}>
-                  Go on writing{marked && "…"}
-                </button>
-              )}{" "}
-              <button onClick={() => setAsking("remove")}>{source.note ? "Delete field note…" : "Remove source…"}</button>
+              <button id="reopen" onClick={() => (marked ? setAsking(true) : void reopen())}>
+                Go on writing{marked && "…"}
+              </button>
             </p>
           )}
         </div>
@@ -483,7 +422,7 @@ export function Reader(props: {
         >
           {!passage ? (
             <p className="hint">
-              Select words to interpret, code or quote them. Click a marked passage to return to it.
+              Select words to code them or add them to an interpretation. Click a marked passage to return to it.
             </p>
           ) : (
             <>
@@ -541,48 +480,19 @@ export function Reader(props: {
           )}
         </aside>
         {props.details.open && <Resizer side="right" label="Width of the details" {...props.details.resizer} />}
-        {asking === "reopen" && (
-          <Dialog title="Go on writing?" onClose={() => setAsking(null)}>
+        {asking && (
+          <Dialog title="Go on writing?" onClose={() => setAsking(false)}>
             <p>
               Its text may change, so the codes and links to interpretations in it are taken away. Interpretations
               that quote it keep the words they quoted.
             </p>
             <div className="actions">
-              <button onClick={() => setAsking(null)}>Leave it as it is</button>
+              <button onClick={() => setAsking(false)}>Leave it as it is</button>
               <button className="danger" id="reopen-now" onClick={reopen}>
                 Go on writing
               </button>
             </div>
           </Dialog>
-        )}
-        {asking === "remove" && (
-          <Dialog title={`Remove “${source.title}”?`} onClose={() => setAsking(null)}>
-            <p>
-              {source.note ? "The field note" : "The PDF"}, with all codes and links to interpretations in it, is deleted
-              from this computer for good. Interpretations that quote it keep the words they quoted, so check those too.
-            </p>
-            <div className="actions">
-              <button onClick={() => setAsking(null)}>Keep it</button>
-              <button
-                className="danger"
-                onClick={async () => {
-                  const next = await run(() => api.removeSource(source.id));
-                  setAsking(null);
-                  if (next) forgetAbout(source.id);
-                  if (next) onSnap(next);
-                }}
-              >
-                {source.note ? "Delete field note" : "Remove source"}
-              </button>
-            </div>
-          </Dialog>
-        )}
-        {quotedIn && (
-          <div className="toast" role="status">
-            <span>Quoted in “{quotedIn.title}”</span>
-            <button onClick={() => props.onOpen(quotedIn.id)}>Open</button>
-            <button onClick={() => setQuotedIn(null)}>Dismiss</button>
-          </div>
         )}
         {unknown && !picked && (
           <div className="toast" role="status">
@@ -606,7 +516,7 @@ export function Reader(props: {
           </button>
         )}
         {picked && (
-          <CodePicker snap={snap} at={picked} touch={pointer.current !== "mouse"} onPick={apply} onQuote={quote} onQuoteHere={props.quoteBeside && quoteHere} onRead={read} onClose={() => setPicked(null)} />
+          <CodePicker snap={snap} at={picked} touch={pointer.current !== "mouse"} onPick={apply} onRead={read} onClose={() => setPicked(null)} />
         )}
       </div>
     </>
@@ -619,33 +529,19 @@ function CodePicker(props: {
   /** Opened by touch: leave the on-screen keyboard down until asked for. */
   touch: boolean;
   onPick: (code: string | { create: string }) => void;
-  onQuote: (into: Interpretation | { create: string }) => void;
-  /** Quote in what is open beside, without asking where. */
-  onQuoteHere?: () => void;
   onRead: () => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [quoting, setQuoting] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const wanted = query.trim().toLowerCase();
-  const has = (name: string) => name.toLowerCase().includes(wanted);
-  const options: { key: string; label: string; colour?: string; pick: () => void }[] = quoting
-    ? [...props.snap.interpretations]
-        .sort((a, b) => Number(b.id === lastQuoted) - Number(a.id === lastQuoted))
-        .filter((i) => has(i.title))
-        .map((i) => ({ key: i.id, label: i.title, pick: () => props.onQuote(i) }))
-    : flatten(props.snap.codes)
-        .filter(({ code }) => has(code.name))
-        .map(({ code: c }) => ({ key: c.id, label: c.name, colour: c.colour, pick: () => props.onPick(c.id) }));
-  const create = query.trim() || (quoting ? "Untitled" : "");
+  const options: { key: string; label: string; colour?: string; pick: () => void }[] = flatten(props.snap.codes)
+    .filter(({ code }) => code.name.toLowerCase().includes(wanted))
+    .map(({ code: c }) => ({ key: c.id, label: c.name, colour: c.colour, pick: () => props.onPick(c.id) }));
+  const create = query.trim();
   if (create && !options.some((o) => o.label.toLowerCase() === wanted)) {
-    options.push({
-      key: "new",
-      label: quoting ? `New interpretation: “${create}”` : `Create “${create}”`,
-      pick: () => (quoting ? props.onQuote : props.onPick)({ create }),
-    });
+    options.push({ key: "new", label: `Create “${create}”`, pick: () => props.onPick({ create }) });
   }
 
   const { onClose } = props;
@@ -677,8 +573,8 @@ function CodePicker(props: {
         aria-expanded="true"
         aria-controls="picker-options"
         aria-activedescendant={options[active] ? `option-${options[active].key}` : undefined}
-        aria-label={quoting ? "Quote in an interpretation" : "Code this passage as"}
-        placeholder={quoting ? "Quote in…" : "Code this passage as…"}
+        aria-label="Code this passage as"
+        placeholder="Code this passage as…"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -707,23 +603,9 @@ function CodePicker(props: {
           </li>
         ))}
       </ul>
-      <div className="picker-actions">
-        <button className="interpret-this" onClick={props.onRead}>
-          Interpret…
-        </button>
-        <button
-          className="switch"
-          onClick={() => {
-            if (props.onQuoteHere && !quoting) return props.onQuoteHere();
-            setQuoting(!quoting);
-            setQuery("");
-            setActive(0);
-            if (!props.touch) box.current?.querySelector("input")?.focus();
-          }}
-        >
-          {quoting ? "Code it instead" : props.onQuoteHere ? "Quote beside" : "Quote in…"}
-        </button>
-      </div>
+      <button className="interpret-this" onClick={props.onRead}>
+        Add to interpretation
+      </button>
     </div>
   );
 }

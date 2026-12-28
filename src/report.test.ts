@@ -42,7 +42,7 @@ test("interpretations come with their passages, and private titles stay out", ()
     "Normal: See private interpretation.",
     "Quote: I never felt safe",
     "Citation: — Interview 1, p. 2",
-    "Heading3: Passages that challenge it",
+    "Heading3: Passages",
     "Quote: one nurse",
     "Citation: — Interview 1, p. 1, added by Ben",
     "Normal: A rule?",

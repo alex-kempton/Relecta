@@ -3,17 +3,17 @@
 An app for Mac, Linux and iPad for interpreting qualitative texts together. It was called Strand until December 2026.
 
 - **Add PDFs** by dropping them on the window or choosing them, one or many
-  at once. Read, code and quote right on their pages. Colleagues get exactly the same file.
+  at once. Read and code right on their pages. Colleagues get exactly the same file.
 - **Write field notes** in Relecta. A draft stays on your computer. When you finish it, it
-  becomes a PDF that you can code, quote and link like any other source.
+  becomes a PDF that you can code and link like any other source.
 - **Write interpretations**, with their passages or the source beside you. They can say what
   something means to the people you study, or what you think is going on.
-- **Keep them close to the text.** Quotes land where you are writing and lead back to their
-  place. Gather passages that support an interpretation, challenge it, or that you're unsure about, and
-  drag them into the text. Type `[[` to link to anything in the project.
+- **Keep them close to the text.** Select a passage and add it to an interpretation, with a comment if
+  you like. Passages lead back to their place, and you can drag them into the text to quote them. Type `[[` to link to anything in the project.
 - **Code** passages with quick labels, and see everything gathered under one.
-- **Keep order with folders** for codes and for interpretations. Drag things into them, or
-  choose a folder on the page of a code or interpretation. Everyone in the project has the same folders.
+- **Keep order with folders** for sources, codes and interpretations. Drag things into them, or
+  choose a folder: for a source by right-clicking it in the list or holding a finger on it, for the
+  others on their page. Everyone in the project has the same folders.
 - **Share** through a folder that OneDrive or Nextcloud keeps up to date. Press
   "Share" when you are ready; colleagues' work arrives by itself. Everyone's coding is
   kept separately. If two people change the same thing, both versions are kept and
