@@ -9,6 +9,7 @@
     "dev": "vite",
     "prebuild": "npm run assets",
     "build": "tsc --noEmit && vite build",
+    "pretest": "npm run assets",
     "test": "vitest run",
     "tauri": "tauri",
     "e2e": "node e2e/two-people.mjs"

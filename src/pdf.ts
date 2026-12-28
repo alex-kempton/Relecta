@@ -1,12 +1,12 @@
 // The "legacy" build also runs in the web views of older macOS and iPadOS.
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { joinLines, layOut, removeRepeated, type Line } from "./cleanup";
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+// Made by scripts/pdfjs-assets.mjs, which also lets it read letters drawn as one.
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.mjs";
 
-export const EXTRACTOR = `pdf.js ${pdfjs.version}`;
+export const EXTRACTOR = `pdf.js ${pdfjs.version}, joined letters read`;
 export type { PDFDocumentProxy, PDFPageProxy };
 
 /** Hands `bytes` over to PDF.js. They may come from a colleague, so nothing in them is trusted. */
