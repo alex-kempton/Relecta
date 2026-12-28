@@ -13,7 +13,7 @@ import { FieldNotes, Interpretations } from "./Lists";
 import { NoteView } from "./NoteView";
 import { Reader } from "./Reader";
 import { Search } from "./Search";
-import type { Hit } from "./search";
+import type { Hit } from "./finding";
 import { ShareDialog } from "./ShareDialog";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import type { Insert } from "./TextEditor";

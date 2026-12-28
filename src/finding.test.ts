@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Source } from "./api";
 import { quoteBlock, writeLink } from "./links";
-import { around, find, fold, shownText } from "./search";
+import { around, find, fold, shownText } from "./finding";
 
 const look = (text: string, query: string) =>
   find(text, fold(text), fold(query).text.trim()).map((h) => text.slice(h.start, h.end));

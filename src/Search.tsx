@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode,
 import { api, type Snapshot } from "./api";
 import { shownVersion } from "./Decisions";
 import { toCodePoints } from "./offsets";
-import { around, find, fold, shownText, type Folded, type Hit } from "./search";
+import { around, find, fold, shownText, type Folded, type Hit } from "./finding";
 
 interface Place {
   text: string;

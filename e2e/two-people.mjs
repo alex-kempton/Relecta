@@ -84,8 +84,22 @@ class Person {
   run(script, ...args) {
     return this.call("POST", "/execute/sync", { script, args });
   }
+  /** Try again if the page was drawn anew just then. What was meant to happen hasn't yet. */
+  async steady(work) {
+    for (let i = 0; ; i++) {
+      try {
+        return await work();
+      } catch (e) {
+        if (i === 20 || !String(e).includes("stale element reference")) throw e;
+        await sleep(100);
+      }
+    }
+  }
   /** Wait for something visible matching a CSS selector and, optionally, text. */
-  async find(css, text = "") {
+  find(css, text) {
+    return this.steady(() => this.findNow(css, text));
+  }
+  async findNow(css, text = "") {
     for (let i = 0; i < 100; i++) {
       const found = await this.run(
         `return [...document.querySelectorAll(arguments[0])].find(
@@ -100,7 +114,7 @@ class Person {
     throw new Error(`${this.name}: nothing matches ${css} "${text}". Page:\n${page}`);
   }
   async click(css, text) {
-    await this.call("POST", `/element/${await this.find(css, text)}/click`, {});
+    await this.steady(async () => this.call("POST", `/element/${await this.find(css, text)}/click`, {}));
   }
   async type(css, text, { clear = false, within = "" } = {}) {
     const id = await this.find(css, within);
