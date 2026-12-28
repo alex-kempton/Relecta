@@ -478,7 +478,7 @@ impl Project {
         self.store.at_once(|| {
             gone.iter().try_for_each(|id| self.store.remove(*id))?;
             self.store.db.execute(note, [id.to_string()])?;
-            self.store.db.execute("DELETE FROM suggested WHERE source = ?1", [id.to_string()])?;
+            self.forget_source(id)?;
             if !used_elsewhere {
                 let sql = "DELETE FROM texts WHERE sha256 = ?1";
                 self.store.db.execute(sql, [sha256.to_string()])?;

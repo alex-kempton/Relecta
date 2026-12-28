@@ -333,8 +333,24 @@ fn suggestions_are_in_backups_and_go_with_their_source() {
     // A code that is gone takes what was suggested for it along.
     t.ana.project.delete_code(code).unwrap();
     assert_eq!(t.ana.snap().suggestions.len(), 1);
+    suggest(&mut t.ana, &brief, json!([
+        {"quote": "Later I", "new_code": {"name": "No", "definition": "Blåbær", "why_no_existing_code_fits": "Blåbær"}},
+        {"quote": "She said", "code": "Heard", "why": "Blåbær"},
+    ]));
+    let snap = t.ana.snap();
+    t.ana.project.reject_code(&snap.proposed.iter().find(|p| p.name == "No").unwrap().id).unwrap();
     t.ana.project.remove_source(source).unwrap();
-    assert!(t.ana.snap().suggestions.is_empty());
+    let left = t.ana.snap();
+    assert!(left.suggestions.is_empty() && left.proposed.is_empty() && left.rejected_codes.len() == 1);
+    // Nothing that was said about it is left either, also not in the daily copies.
+    let root = std::path::PathBuf::from(left.path);
+    for (name, bytes) in list(&root).into_iter().filter(|(name, _)| name.ends_with(".db")) {
+        let db = t.dir.path().join("look.db");
+        std::fs::write(&db, bytes).unwrap();
+        let db = rusqlite::Connection::open(&db).unwrap();
+        let sql = "SELECT (SELECT count(*) FROM suggested) + (SELECT count(*) FROM proposed WHERE definition || why <> '')";
+        assert_eq!(db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap(), 0, "{name}");
+    }
 
     // A backup from before there were suggestions, or one that was tampered with.
     let spoil = |sql: &str| {

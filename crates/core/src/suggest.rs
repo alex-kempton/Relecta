@@ -18,7 +18,7 @@ use crate::model::Code;
 use crate::project::{required, Project};
 
 /// `code` is a code's ID, or that of a proposed one. What was rejected stays, so that it
-/// isn't suggested again. `instead` is the code to use in place of a rejected one.
+/// isn't suggested again, but not the reasons, which may quote a source. `instead` is the code to use in place of a rejected one.
 pub(crate) const TABLES: &str = "
     CREATE TABLE IF NOT EXISTS suggested (
         id TEXT PRIMARY KEY, source TEXT NOT NULL, code TEXT NOT NULL,
@@ -227,6 +227,15 @@ impl Project {
         self.state.codes.iter().find(|c| same_name(&c.name) == name)
     }
 
+    /// A source is taken out completely. So is a code that was only proposed for passages in
+    /// it, because what is said about it may quote them.
+    pub(crate) fn forget_source(&self, source: Id) -> Result<()> {
+        self.store.db.execute("DELETE FROM suggested WHERE source = ?1", [source.to_string()])?;
+        let sql = "DELETE FROM proposed WHERE rejected = 0 AND id NOT IN (SELECT code FROM suggested)";
+        self.store.db.execute(sql, [])?;
+        Ok(())
+    }
+
     // ---- for the assistant ---------------------------------------------------------------
 
     /// Take in what an assistant suggests for one source. Each quote stands on its own.
@@ -381,7 +390,7 @@ impl Project {
     pub fn reject_suggestions(&mut self, ids: &[String]) -> Result<()> {
         self.store.at_once(|| {
             for id in ids {
-                self.store.db.execute("UPDATE suggested SET rejected = 1 WHERE id = ?1", [id])?;
+                self.store.db.execute("UPDATE suggested SET rejected = 1, why = '' WHERE id = ?1", [id])?;
             }
             Ok(())
         })
@@ -443,7 +452,7 @@ impl Project {
             }
             db.execute("DELETE FROM suggested WHERE code = ?1", [id])?;
             if remember {
-                let sql = "UPDATE proposed SET rejected = 1, instead = ?2 WHERE id = ?1";
+                let sql = "UPDATE proposed SET rejected = 1, instead = ?2, definition = '', why = '' WHERE id = ?1";
                 db.execute(sql, params![id, code.map(|c| c.to_string())])?;
             } else {
                 db.execute("DELETE FROM proposed WHERE id = ?1", [id])?;
