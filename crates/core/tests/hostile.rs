@@ -36,7 +36,7 @@ impl Scene {
         format!(r#"{{{parts},"by":"{}","on":"{DEVICE}","at":"{AT}"}}"#, self.ben())
     }
     fn push(&mut self, lines: &[String]) -> String {
-        self.push_as(8, lines)
+        self.push_as(9, lines)
     }
     fn push_as(&mut self, format: u32, lines: &[String]) -> String {
         self.number += 1;
@@ -262,7 +262,7 @@ fn files_from_a_newer_version_wait_for_an_update() {
     let mut s = scene();
     let before = s.t.ana.snap().fingerprint;
     let note = s.line(r#""change":"note","text":"x""#);
-    s.push_as(9, std::slice::from_ref(&note));
+    s.push_as(10, std::slice::from_ref(&note));
     let line = s.line(r#""change":"add-video","title":"x""#);
     s.push(&[line, note.clone()]);
     // A field this version doesn't know must not be quietly dropped.
@@ -607,7 +607,7 @@ fn folders_that_hold_something_else_are_refused() {
         body.push_str(&format!("{{\"changes\":0,\"sha256\":\"{sha}\"}}\n"));
         (format!("people/{}/{DEVICE}/000001-{}.relecta", &id[..16], sha.short()), body)
     };
-    for (relecta, why) in [(6, "earlier version"), (9, "newer version")] {
+    for (relecta, why) in [(6, "earlier version"), (10, "newer version")] {
         let (name, body) = share(relecta);
         refused(&|| put(&folder, &name, body.as_bytes()), why);
     }

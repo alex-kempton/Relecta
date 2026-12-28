@@ -9,9 +9,9 @@ use crate::error::{msg, Result};
 use crate::id::{is_hex, Id};
 
 /// Files and projects say which format they are in. Others are refused.
-pub const FORMAT: u32 = 8;
+pub const FORMAT: u32 = 9;
 /// The oldest one that can still be used. In version 7, everything got the name Relecta.
-/// Version 8 added folders for sources.
+/// Version 8 added folders for sources, and version 9 that an AI suggested a code or coding.
 pub const OLDEST: u32 = 7;
 
 // These limits are part of the format: a change that one computer accepts must
@@ -95,7 +95,15 @@ pub(crate) enum What {
         /// For a field note that was written in Relecta.
         note: Option<Observed>,
     },
-    AddCode { name: String, definition: String, colour: String, parent: Option<Id> },
+    AddCode {
+        name: String,
+        definition: String,
+        colour: String,
+        parent: Option<Id>,
+        /// By an AI. Whoever made the change accepted it.
+        #[serde(default, skip_serializing_if = "is_not")]
+        suggested: bool,
+    },
     EditCode { code: Id, set: Set, replaces: Heads },
     DeleteCode { code: Id, replaces: Heads },
     /// Says nothing about the interpretation, because it is made while that may
@@ -103,7 +111,15 @@ pub(crate) enum What {
     AddInterpretation {},
     EditInterpretation { interpretation: Id, set: Set, replaces: Heads },
     DeleteInterpretation { interpretation: Id, replaces: Heads },
-    AddCoding { source: Id, code: Id, start: usize, end: usize },
+    AddCoding {
+        source: Id,
+        code: Id,
+        start: usize,
+        end: usize,
+        /// See `AddCode`.
+        #[serde(default, skip_serializing_if = "is_not")]
+        suggested: bool,
+    },
     RemoveCoding { removes: Vec<Id> },
     AddRival { interpretations: [Id; 2] },
     RemoveRival { removes: Vec<Id> },
@@ -214,7 +230,7 @@ impl Change {
     /// The value this gives a field, if it does.
     pub fn value(&self, field: Field) -> Option<Value> {
         match &self.what {
-            What::AddCode { name, definition, colour, parent } => Some(match field {
+            What::AddCode { name, definition, colour, parent, .. } => Some(match field {
                 Field::Name => name.clone().into(),
                 Field::Definition => definition.clone().into(),
                 Field::Colour => colour.clone().into(),
@@ -286,6 +302,11 @@ impl Change {
             msg("This change isn't well-formed.")
         }
     }
+}
+
+/// Only written down if it is so, so that everything else looks as it did before.
+pub(crate) fn is_not(value: &bool) -> bool {
+    !value
 }
 
 pub(crate) fn as_id(value: &Value) -> Option<Id> {
@@ -407,7 +428,7 @@ mod tests {
         let heads = BTreeMap::from([(Field::Parent, vec![id])]);
         for what in [
             What::AddInterpretation {},
-            What::AddCode { name: "é\"".into(), definition: "a\nb".into(), colour: "#aa3333".into(), parent: Some(id) },
+            What::AddCode { name: "é\"".into(), definition: "a\nb".into(), colour: "#aa3333".into(), parent: Some(id), suggested: false },
             What::EditCode { code: id, set: BTreeMap::from([(Field::Parent, Value::Null)]), replaces: heads },
         ] {
             let change = Change { what, by: Some(id), on: device.clone(), at: at.clone() };

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::change::{Bearing, Field, Heads, Holds, Observed};
+use crate::change::{is_not, Bearing, Field, Heads, Holds, Observed};
 use crate::id::Id;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -48,6 +48,9 @@ pub struct Code {
     /// Only shown for a code at the top level. The others are where their parent is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<Id>,
+    /// By an AI, and accepted by whoever added it.
+    #[serde(skip_serializing_if = "is_not")]
+    pub suggested: bool,
     /// The current versions of each field; pass them back when editing.
     pub heads: Heads,
     pub kept: Option<Kept>,
@@ -82,6 +85,9 @@ pub struct Coding {
     pub end: usize,
     pub quote: String,
     pub created_at: String,
+    /// See `Code`.
+    #[serde(skip_serializing_if = "is_not")]
+    pub suggested: bool,
     /// More than one if the same person did this on two computers.
     #[serde(skip)]
     pub all: Vec<Id>,

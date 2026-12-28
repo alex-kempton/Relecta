@@ -58,7 +58,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
             }
             What::AddCode { .. } => codes.push(id),
             What::AddInterpretation {} => interpretations.push((id, by, at)),
-            What::AddCoding { source, code, start, end } if !removed.contains(&id) => {
+            What::AddCoding { source, code, start, end, .. } if !removed.contains(&id) => {
                 codings.entry((*source, *start, *end, *code, by)).or_default().push(id);
             }
             What::AddRival { interpretations } if !removed.contains(&id) => {
@@ -98,6 +98,10 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
     for ((source, start, end, code, coder), mut all) in codings {
         all.sort();
         let at = all.iter().filter_map(|id| known.get(*id)).map(|c| &c.at).min();
+        // Not if they also did it by themselves.
+        let suggested = all.iter().all(|id| {
+            matches!(known.get(*id).map(|c| &c.what), Some(What::AddCoding { suggested: true, .. }))
+        });
         state.codings.push(Coding {
             id: all[0],
             source,
@@ -107,6 +111,7 @@ pub(crate) fn work_out(known: &Known, private: bool) -> State {
             end,
             quote: quote(&source, start, end),
             created_at: at.cloned().unwrap_or_default(),
+            suggested,
             all,
         });
     }
@@ -300,6 +305,7 @@ impl Fields<'_> {
                 colour: shown(2),
                 parent: as_id(&groups[3].1[0].value),
                 folder: None,
+                suggested: matches!(self.known.get(*id).map(|c| &c.what), Some(What::AddCode { suggested: true, .. })),
                 heads: self.heads(*id, &CODE_FIELDS),
                 kept: self.kept(*id, &CODE_FIELDS),
             };

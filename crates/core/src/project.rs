@@ -563,7 +563,7 @@ impl Project {
         if !valid_colour(colour) {
             return msg("That is not a valid colour.");
         }
-        self.act(What::AddCode { name, definition: String::new(), colour: colour.into(), parent })
+        self.act(What::AddCode { name, definition: String::new(), colour: colour.into(), parent, suggested: false })
     }
 
     /// `before` is the code as it was when the user started editing. Only what
@@ -1020,7 +1020,7 @@ impl Project {
         if self.state.codings.iter().find(same).is_some() {
             return msg("You have already given this passage that code.");
         }
-        self.act(What::AddCoding { source, code, start, end })
+        self.act(What::AddCoding { source, code, start, end, suggested: false })
     }
 
     #[doc(hidden)]
@@ -1029,7 +1029,7 @@ impl Project {
         let made = (0..count)
             .map(|i| {
                 let code = codes[i % codes.len()];
-                self.make(What::AddCoding { source, code, start: i, end: i + 20 }, Some(me), false)
+                self.make(What::AddCoding { source, code, start: i, end: i + 20, suggested: false }, Some(me), false)
             })
             .collect::<Result<Vec<_>>>()?;
         self.save(made, None)

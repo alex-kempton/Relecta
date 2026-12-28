@@ -116,7 +116,9 @@ impl Teller<'_> {
                 let kind = if note.is_some() { "field note" } else { "source" };
                 format!("Added {kind} \u{201c}{title}\u{201d}")
             }
-            What::AddCode { name, .. } => format!("Added code \u{201c}{name}\u{201d}"),
+            What::AddCode { name, suggested, .. } => {
+                format!("Added code \u{201c}{name}\u{201d}{}", by_ai(*suggested))
+            }
             What::EditCode { code, set, .. } => {
                 let what: Vec<String> =
                     set.iter().map(|(field, value)| self.edit(change, *field, value)).collect();
@@ -145,10 +147,11 @@ impl Teller<'_> {
             What::DeleteInterpretation { interpretation, .. } => {
                 format!("Deleted interpretation \u{201c}{}\u{201d}", self.name(interpretation))
             }
-            What::AddCoding { source, code, .. } => format!(
-                "Coded a passage in \u{201c}{}\u{201d} as \u{201c}{}\u{201d}",
+            What::AddCoding { source, code, suggested, .. } => format!(
+                "Coded a passage in \u{201c}{}\u{201d} as \u{201c}{}\u{201d}{}",
                 self.source(source),
-                self.name(code)
+                self.name(code),
+                by_ai(*suggested)
             ),
             What::RemoveCoding { removes } => match self.all.get(&removes[0]).map(|c| &c.what) {
                 Some(What::AddCoding { source, code, .. }) => format!(
@@ -272,6 +275,10 @@ impl Teller<'_> {
             }
         }
     }
+}
+
+fn by_ai(suggested: bool) -> &'static str {
+    if suggested { ", as an AI suggested" } else { "" }
 }
 
 const EDITED: &str = "changed its text";
