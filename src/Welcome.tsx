@@ -60,6 +60,10 @@ export function Welcome(props: {
     <div className="welcome">
       <h1>Relecta</h1>
       <p>Interpret texts together. Everything stays close to its source, and every change has a history.</p>
+      <p className="warning" id="own-risk">
+        <strong>Use Relecta at your own risk.</strong> It is in a very early phase of development and not ready for
+        production use yet, and it comes without any warranty. Don’t rely on it as the only copy of your data.
+      </p>
       <div className="tabs pages-of" role="tablist">
         {tabs.map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>

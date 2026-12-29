@@ -403,6 +403,7 @@ try {
   await ben.call("POST", "/window/rect", { x: 0, y: 0, width: 820, height: 1100 });
 
   // Ana makes a project and imports an interview.
+  await ana.find("#own-risk", "at your own risk");
   await ana.shot("1-welcome");
   await ana.click("[role=tab]", "New project");
   await ana.field("Project name", "Patient experience");
