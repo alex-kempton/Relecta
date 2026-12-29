@@ -222,5 +222,12 @@ The project format, and how work is combined, are described in [docs/FORMAT.md](
 
 ## Licence
 
-GNU General Public License v3. See [LICENSE](LICENSE). The fonts in `crates/core/fonts` have
+GNU General Public License v3 ([LICENSE](LICENSE)), with a few [additional terms](ADDITIONAL-TERMS.md) that section 7
+of it allows.
+
+- **You are welcome to fork Relecta.** Say that your version is "Based on Relecta", mark it clearly as different, and give it a
+  name of its own.
+- **Contributions aren't accepted.** Please don't open pull requests.
+
+The fonts in `crates/core/fonts` have
 their own free licences, which are beside them.

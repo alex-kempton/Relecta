@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { About } from "./About";
 import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
 import { describe, lastSynced, Nearby, useNearby } from "./Nearby";
@@ -35,6 +36,7 @@ export function Welcome(props: {
   const [folder, setFolder] = useState("");
   const [backup, setBackup] = useState("");
   const [busy, setBusy] = useState(false);
+  const [about, setAbout] = useState(false);
   const [other, look] = useNearby(props.onChanged);
 
   const go = async (work: () => Promise<Snapshot>) => {
@@ -193,6 +195,10 @@ export function Welcome(props: {
           </div>
         </Dialog>
       )}
+      <button className="quiet" id="about" onClick={() => setAbout(true)}>
+        About Relecta
+      </button>
+      {about && <About onClose={() => setAbout(false)} />}
     </div>
   );
 }

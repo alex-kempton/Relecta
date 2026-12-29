@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { About } from "./About";
 import { api, problem, type Access, type HistoryEntry, type Home, type Snapshot } from "./api";
 import { AssistantDialog } from "./Assistant";
 import { BackupDialog } from "./BackupDialog";
@@ -58,7 +59,7 @@ export function App() {
   const [home, setHome] = useState<Home | null>(null);
   const list = useSideBar("list", { usual: 270, min: 180, max: 480 });
   const details = useSideBar("details", { usual: 250, min: 200, max: 560 });
-  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | "assistant" | "synced" | null>(null);
+  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | "assistant" | "synced" | "about" | null>(null);
   // Asked to close the window or the project while something isn't shared or saved.
   const [closing, setClosing] = useState<{ what: "window" | "project"; unsaved: boolean } | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
@@ -376,6 +377,9 @@ export function App() {
             <button onClick={() => go({ kind: "suggestions" })}>Rejected suggestions</button>
           )}
           <button onClick={() => close("project")}>Close project</button>
+          <button id="about" onClick={() => setDialog("about")}>
+            About Relecta
+          </button>
         </Menu>
         {home.can_share && (
           <button
@@ -600,6 +604,7 @@ export function App() {
       <DropZone large hidden={!dragging} onFiles={addFiles} />
 
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
+      {dialog === "about" && <About onClose={() => setDialog(null)} />}
       {dialog === "assistant" && (
         <AssistantDialog access={access} onAccess={setAccess} onClose={() => setDialog(null)} />
       )}

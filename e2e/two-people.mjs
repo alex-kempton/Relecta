@@ -405,6 +405,12 @@ try {
   // Ana makes a project and imports an interview.
   await ana.find("#own-risk", "at your own risk");
   await ana.shot("1-welcome");
+  await ana.click("#about");
+  await ana.find("dialog", "Based on Relecta");
+  await ana.click("#licence summary");
+  await ana.find("#licence pre", "Disclaimer of Warranty");
+  await ana.shot("1-about");
+  await ana.click("#about-close");
   await ana.click("[role=tab]", "New project");
   await ana.field("Project name", "Patient experience");
   await ana.field("Your name", "Ana");
@@ -964,6 +970,9 @@ try {
 
   // She exports to Word. What is private stays out, until she wants it in.
   const document = join(dir, "Report.docx");
+  await ana.menu("project", "About Relecta");
+  await ana.find("dialog h2", "Relecta 0.");
+  await ana.click("#about-close");
   await ana.menu("project", "Export to Word…");
   await ana.click("#export-codes");
   await ana.shot("31-export");
