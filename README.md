@@ -1,5 +1,9 @@
 # Relecta
 
+> [!WARNING]
+> **Relecta is in a very early phase of development and is not ready for production use yet.** Things can still
+> change or break. Don't rely on it as the only copy of real data.
+
 An app for Mac, Linux and iPad for interpreting qualitative texts together. It was called Strand until December 2026.
 
 - **Add PDFs** by dropping them on the window or choosing them, one or many
@@ -31,8 +35,6 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. It w
 ![A source and an interpretation side by side, with what people make of a passage below it](docs/interpreting.png)
 
 ![Two people's overlapping codes on one interview](docs/5-overlap.png)
-
-Status: early prototype. Don't rely on it as the only copy of real data.
 
 ## Privacy and security
 
