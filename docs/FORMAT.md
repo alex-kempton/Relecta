@@ -347,6 +347,30 @@ Relecta can let an AI assistant from outside work on the project that is open, o
 - Accepting a suggestion writes an ordinary `add-code` or `add-coding` in the name of whoever accepts it, with
   `"suggested":true` at the end of its own fields. It is left out otherwise, and says nothing about which AI it was.
 
+## Your other device
+
+One's own two devices, a computer and an iPad, can keep projects the same without the shared folder
+(`crates/core/src/nearby.rs` and `crates/nearby`). This changes nothing in share files.
+
+- **They compare and fill in.** Every few seconds, each says which projects it has, with a hash of the IDs of all changes.
+  If that differs, they compare hashes of 256 groups of IDs, then the IDs in the groups that differ, and give each other the lines
+  that are missing, byte for byte. Texts come with their source, and PDFs one at a time after that. Nothing has to be remembered about
+  what was sent, so a connection can break at any time, and a backup can be restored.
+- **What isn't shared with colleagues yet goes across too.** On the computer it then counts as not shared, and goes out with the
+  next share, as part of that computer's files. The iPad learns which changes are in the shared folder.
+- **Taking back.** A change that was removed before it was ever shared leaves its ID in the table `taken`, and the
+  other device removes it too. If something there builds on it, or it was shared in the meantime, both have it again.
+- What arrives is checked like share files are. Private interpretations and drafts of field notes are in other tables, and never read for this.
+- If a device has two copies of a project, only the one that was exchanged first takes part.
+
+**The connection.** The computer announces `_relecta._tcp` with Bonjour (multicast DNS), under a name made from a hash of
+the key, and the iPad looks for it. Apple's devices do that without a shared network too. Then `Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s`:
+both prove that they have the key, and each connection has its own keys, so what was recorded can't be read later, even with the key.
+
+**Pairing.** The code has 80 random bits. It is only used once, for a connection over which the computer sends a random key of 256 bits.
+That is kept in `nearby.json`, beside the projects and not in them or in backups. Both have to have the same version
+of this conversation and of the project format, or they say that Relecta needs an update.
+
 ## What stays private
 
 Drafts of field notes always stay on this computer. Interpretations can:
@@ -366,7 +390,7 @@ Drafts of field notes always stay on this computer. Interpretations can:
 - A finished field note is a source, and those can't be private. Until you share, it is only on this computer.
 - Relecta can't notice a private title or idea that you type out yourself.
 
-Private texts aren't on your other computer either. A backup file is the only way to move them.
+Private texts aren't on your other computer or iPad either. A backup file is the only way to move them.
 
 ## What this can't do
 
@@ -377,7 +401,7 @@ Private texts aren't on your other computer either. A backup file is the only wa
 - **Take names out of a PDF**, or notice all of them. The check when adding one searches its
   words, properties, bookmarks, forms and comments, but not pictures or files attached to it.
 - **Keep things secret from whoever runs the storage.** Files aren't encrypted.
-- **Share from an iPad, for now.** The iPad app works alone.
+- **Share from an iPad directly.** It needs one's own computer to pass work on.
 
 ## How it could fail
 
@@ -403,7 +427,7 @@ Private texts aren't on your other computer either. A backup file is the only wa
 - **Hiding colleagues' coding until you've shared yours.** Every change says who
   made it, so this is only a matter of what is shown. Someone determined could still
   open the files.
-- **Sharing on iPad.** Needs only reading and creating files. If an iPad app can't
+- **Sharing on iPad without a computer.** Needs only reading and creating files. If an iPad app can't
   open the whole folder, share files can be sent and opened one at a time.
 - **Withdrawing a participant.** Possible because quotes aren't repeated.
 

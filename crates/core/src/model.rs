@@ -219,6 +219,8 @@ pub struct Snapshot {
     pub can_share_again: bool,
     /// Equal for everyone who has exactly the same shared project.
     pub fingerprint: String,
+    /// When this was last the same on one's other device, if it ever was.
+    pub nearby: Option<crate::nearby::Synced>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

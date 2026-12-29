@@ -36,6 +36,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use crate::nearby::write_secret;
 use crate::{can_share, data_dir, failure, lock, App, Reply, Shared};
 
 const PATH: &str = "/mcp";
@@ -115,16 +116,7 @@ fn read_doors(file: &Path) -> Doors {
 
 /// Only this user can read it.
 fn write_doors(file: &Path, doors: &Doors) -> relecta_core::Result<()> {
-    let tmp = file.with_extension(format!("{}.tmp", random_name()));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let written = options.open(&tmp).and_then(|mut f| f.write_all(&serde_json::to_vec(doors)?)).and_then(|()| std::fs::rename(&tmp, file));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    Ok(written?)
+    Ok(write_secret(file, &serde_json::to_vec(doors)?)?)
 }
 
 /// Its projects are known by the name of their folder, which is random.

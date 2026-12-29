@@ -1,14 +1,24 @@
 [package]
 name = "relecta-nearby"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+description = "An encrypted connection between one person's two devices, for Relecta"
 publish = false
 
 [dependencies]
 getrandom = "0.4"
+relecta-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.10"
+snow = { version = "0.10.3", default-features = false, features = ["std", "use-blake2", "use-chacha20poly1305", "use-curve25519", "use-getrandom"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6"
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+mdns-sd = { version = "0.23", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
-import { Nearby } from "./Nearby";
+import { describe, lastSynced, Nearby, useNearby } from "./Nearby";
 import { Dialog, PathField } from "./ui";
 
 /** Where earlier versions of Relecta remembered projects. They stay as they are. */
@@ -35,7 +35,7 @@ export function Welcome(props: {
   const [folder, setFolder] = useState("");
   const [backup, setBackup] = useState("");
   const [busy, setBusy] = useState(false);
-  const [nearby, setNearby] = useState(false);
+  const [other, look] = useNearby(props.onChanged);
 
   const go = async (work: () => Promise<Snapshot>) => {
     setBusy(true);
@@ -51,7 +51,9 @@ export function Welcome(props: {
 
   const projects = home.projects.filter((p) => !p.old);
   const old = [...home.projects.filter((p) => p.old), ...earlier()];
-  const only = removing && (removing.unshared > 0 || removing.private > 0 || !removing.has_folder);
+  // Everything but private and unfinished texts may be on the other device.
+  const there = Boolean(other?.with && removing?.nearby?.all);
+  const only = removing && (removing.private > 0 || (!there && (removing.unshared > 0 || !removing.has_folder)));
   const tabs: Mode[] = home.can_share ? ["open", "new", "join", "restore"] : ["open", "new", "restore"];
 
   return (
@@ -72,6 +74,7 @@ export function Welcome(props: {
               <button disabled={busy} onClick={() => go(() => api.openProject(k.path))}>
                 {k.name}
                 {k.has_folder && k.unshared > 0 && <small>{k.unshared} not shared yet</small>}
+                {other?.with && k.nearby && <small title={lastSynced(k.nearby) ?? undefined}>{describe(k.nearby, other)}</small>}
               </button>
               <button aria-label={`Remove ${k.name}`} onClick={() => setRemoving(k)}>
                 Remove…
@@ -85,12 +88,7 @@ export function Welcome(props: {
           )}
         </ul>
       )}
-      {mode === "open" && home.nearby && (
-        <p>
-          <button id="nearby" onClick={() => setNearby(true)}>Try a direct connection…</button>
-        </p>
-      )}
-      {nearby && <Nearby onClose={() => setNearby(false)} />}
+      {mode === "open" && other && <Nearby other={other} run={run} onChanged={look} />}
       {mode === "open" && old.length > 0 && (
         <section id="old-projects">
           <h2>From an earlier version</h2>
@@ -163,8 +161,14 @@ export function Welcome(props: {
       {removing && (
         <Dialog title={`Remove “${removing.name}” from this device?`} onClose={() => setRemoving(null)}>
           <p className={only ? "warning" : undefined}>
-            {!removing.has_folder
-              ? "This project was never shared, so this is the only copy. It will be lost for good unless you have a backup."
+            {there
+              ? only
+                ? `It holds private or unfinished texts that are only on this device. They will be lost for good unless you have a backup. The rest is also on your ${other?.with}.`
+                : `Your work is also on your ${other?.with}, and you can copy the project from there again.`
+              : !removing.has_folder
+              ? removing.nearby
+                ? "Not everything in it has reached your other device. What hasn't will be lost for good unless you have a backup."
+                : "This project was never shared, so this is the only copy. It will be lost for good unless you have a backup."
               : only
                 ? "It holds private or unfinished texts, or work you haven't shared. That will be lost for good unless you have a backup."
                 : "Your work is safe in the shared folder, and you can join the project again."}

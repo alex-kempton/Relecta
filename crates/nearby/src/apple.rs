@@ -1,22 +1,21 @@
-//! Apple's Network framework, through its C interface. Only what the trial needs.
+//! Mac and iPad: over a shared network, or directly from device to device as AirDrop does.
+//! This is Apple's Network framework through its C interface, and only what is needed of it.
 //! See <https://developer.apple.com/documentation/network>.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::io::{self, Read, Write};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use block2::{Block, RcBlock};
 use objc2::runtime::Bool;
 
-use crate::{talk, Pair, Role, Step};
+use crate::{pause, Stream, MOST_AT_ONCE, PATIENCE, SERVICE};
 
-/// Also in `Info.plist` and `Info.ios.plist`. Without that, finding is refused.
-const SERVICE: &CStr = c"_relecta-trial._tcp";
-/// For a lost connection. Sending five megabytes takes less, also over a bad one.
-const PATIENCE: Duration = Duration::from_secs(30);
+/// As much as is sent or received at once.
+const PART: usize = 256 << 10;
 
 type Raw = *mut c_void;
 type Configure = Block<dyn Fn(Raw)>;
@@ -25,6 +24,7 @@ type StateHandler = Block<dyn Fn(c_int, Raw)>;
 #[link(name = "Network", kind = "framework")]
 extern "C" {
     static _nw_parameters_configure_protocol_default_configuration: *const Configure;
+    static _nw_parameters_configure_protocol_disable: *const Configure;
     static _nw_content_context_default_message: Raw;
 
     fn nw_release(object: Raw);
@@ -35,7 +35,6 @@ extern "C" {
     fn nw_parameters_create() -> Raw;
     fn nw_parameters_create_secure_tcp(tls: *const Configure, tcp: *const Configure) -> Raw;
     fn nw_parameters_set_include_peer_to_peer(parameters: Raw, include: bool);
-    fn nw_tls_copy_sec_protocol_options(options: Raw) -> Raw;
 
     fn nw_advertise_descriptor_create_bonjour_service(name: *const c_char, kind: *const c_char, domain: *const c_char) -> Raw;
     fn nw_listener_create(parameters: Raw) -> Raw;
@@ -56,7 +55,6 @@ extern "C" {
     fn nw_browse_result_copy_endpoint(result: Raw) -> Raw;
 
     fn nw_endpoint_get_bonjour_service_name(endpoint: Raw) -> *const c_char;
-    fn nw_endpoint_copy_address_string(endpoint: Raw) -> *mut c_char;
     fn nw_connection_create(endpoint: Raw, parameters: Raw) -> Raw;
     fn nw_connection_set_queue(connection: Raw, queue: Raw);
     fn nw_connection_set_state_changed_handler(connection: Raw, handler: *const StateHandler);
@@ -64,17 +62,6 @@ extern "C" {
     fn nw_connection_cancel(connection: Raw);
     fn nw_connection_send(connection: Raw, content: Raw, context: Raw, complete: bool, done: *const Block<dyn Fn(Raw)>);
     fn nw_connection_receive(connection: Raw, least: u32, most: u32, done: *const Block<dyn Fn(Raw, Raw, Bool, Raw)>);
-    fn nw_connection_copy_current_path(connection: Raw) -> Raw;
-    fn nw_path_copy_effective_local_endpoint(path: Raw) -> Raw;
-}
-
-#[link(name = "Security", kind = "framework")]
-extern "C" {
-    fn sec_release(object: Raw);
-    fn sec_protocol_options_add_pre_shared_key(options: Raw, key: Raw, identity: Raw);
-    fn sec_protocol_options_append_tls_ciphersuite(options: Raw, suite: u16);
-    fn sec_protocol_options_set_min_tls_protocol_version(options: Raw, version: u16);
-    fn sec_protocol_options_set_max_tls_protocol_version(options: Raw, version: u16);
 }
 
 // Part of every program on Apple's systems.
@@ -83,13 +70,7 @@ extern "C" {
     fn dispatch_release(object: Raw);
     fn dispatch_data_create(bytes: *const c_void, size: usize, queue: Raw, destructor: Raw) -> Raw;
     fn dispatch_data_create_map(data: Raw, bytes: *mut *const c_void, size: *mut usize) -> Raw;
-    fn free(memory: *mut c_void);
 }
-
-/// The way to use a key both know with which every version of the framework agrees. Without
-/// "forward secrecy": good enough for made-up data, but not the last word.
-const TLS_PSK_WITH_AES_128_GCM_SHA256: u16 = 0x00a8;
-const TLS_1_2: u16 = 0x0303;
 
 /// Something of the framework that is let go of when it is no longer used.
 struct Object(Raw);
@@ -112,6 +93,8 @@ impl Drop for Object {
 
 /// Everything about one connection happens in order.
 struct Queue(Raw);
+// SAFETY: as above.
+unsafe impl Send for Queue {}
 impl Queue {
     fn new() -> Queue {
         // SAFETY: a fixed label, and the usual attributes. The result is ours.
@@ -150,10 +133,9 @@ fn problem(error: Raw) -> Option<String> {
     let what = match (domain, code) {
         (2, -65570) => "Relecta may not look for devices. Allow it in Settings, Privacy & Security, Local Network",
         (2, _) => "Finding devices didn't work",
-        (3, _) => "The other device has another code",
         _ => "The connection didn't work",
     };
-    let kind = ["other", "network", "finding", "encryption"].get(domain as usize).unwrap_or(&"other");
+    let kind = ["other", "network", "finding"].get(domain as usize).unwrap_or(&"other");
     Some(format!("{what} ({kind} {code})."))
 }
 
@@ -178,24 +160,18 @@ fn on_state(events: Sender<Event>, ready: c_int, failed: c_int) -> RcBlock<dyn F
     })
 }
 
-fn encrypted(pair: &Pair) -> Result<Object, String> {
-    let (key, name) = (pair.key, pair.name.clone());
-    let tls = RcBlock::new(move |options: Raw| {
-        let (key, identity) = (Data::new(&key), Data::new(name.as_bytes()));
-        // SAFETY: `options` is valid during this call, and what is added to it is kept by it.
-        unsafe {
-            let tls = nw_tls_copy_sec_protocol_options(options);
-            sec_protocol_options_set_min_tls_protocol_version(tls, TLS_1_2);
-            sec_protocol_options_set_max_tls_protocol_version(tls, TLS_1_2);
-            sec_protocol_options_add_pre_shared_key(tls, key.0, identity.0);
-            sec_protocol_options_append_tls_ciphersuite(tls, TLS_PSK_WITH_AES_128_GCM_SHA256);
-            sec_release(tls);
-        }
-    });
-    // SAFETY: the block is called before this returns, and the other one is the system's own.
+fn service() -> CString {
+    CString::new(SERVICE).expect("a fixed name")
+}
+
+/// What goes over it is encrypted in `secure`.
+fn parameters() -> Result<Object, String> {
+    // SAFETY: both blocks are the system's own.
     unsafe {
-        let parameters =
-            Object::own(nw_parameters_create_secure_tcp(&*tls, _nw_parameters_configure_protocol_default_configuration))?;
+        let parameters = Object::own(nw_parameters_create_secure_tcp(
+            _nw_parameters_configure_protocol_disable,
+            _nw_parameters_configure_protocol_default_configuration,
+        ))?;
         nw_parameters_set_include_peer_to_peer(parameters.0, true);
         Ok(parameters)
     }
@@ -203,8 +179,9 @@ fn encrypted(pair: &Pair) -> Result<Object, String> {
 
 struct Listener(Object, #[allow(dead_code)] Queue);
 impl Listener {
-    fn start(pair: &Pair, events: &Sender<Event>) -> Result<Listener, String> {
-        let name = CString::new(pair.name.as_str()).expect("only digits");
+    fn start(name: &str, events: &Sender<Event>) -> Result<Listener, String> {
+        let name = CString::new(name).map_err(|_| "That name can't be used.")?;
+        let kind = service();
         let incoming = events.clone();
         let came = RcBlock::new(move |connection: Raw| {
             // SAFETY: valid during this call. Kept from here on.
@@ -214,8 +191,8 @@ impl Listener {
         let queue = Queue::new();
         // SAFETY: everything handed over is valid, and kept by the listener if it needs it.
         unsafe {
-            let listener = Object::own(nw_listener_create(encrypted(pair)?.0))?;
-            let service = Object::own(nw_advertise_descriptor_create_bonjour_service(name.as_ptr(), SERVICE.as_ptr(), null()))?;
+            let listener = Object::own(nw_listener_create(parameters()?.0))?;
+            let service = Object::own(nw_advertise_descriptor_create_bonjour_service(name.as_ptr(), kind.as_ptr(), null()))?;
             nw_listener_set_queue(listener.0, queue.0);
             nw_listener_set_advertise_descriptor(listener.0, service.0);
             nw_listener_set_state_changed_handler(listener.0, &*changed);
@@ -234,8 +211,9 @@ impl Drop for Listener {
 
 struct Browser(Object, #[allow(dead_code)] Queue);
 impl Browser {
-    fn start(pair: &Pair, events: &Sender<Event>) -> Result<Browser, String> {
-        let (wanted, seen) = (pair.name.clone(), events.clone());
+    fn start(name: &str, events: &Sender<Event>) -> Result<Browser, String> {
+        let (wanted, seen) = (name.to_string(), events.clone());
+        let kind = service();
         let results = RcBlock::new(move |_old: Raw, new: Raw, _complete: Bool| {
             if new.is_null() {
                 return;
@@ -256,7 +234,7 @@ impl Browser {
         unsafe {
             let parameters = Object::own(nw_parameters_create())?;
             nw_parameters_set_include_peer_to_peer(parameters.0, true);
-            let descriptor = Object::own(nw_browse_descriptor_create_bonjour_service(SERVICE.as_ptr(), null()))?;
+            let descriptor = Object::own(nw_browse_descriptor_create_bonjour_service(kind.as_ptr(), null()))?;
             let browser = Object::own(nw_browser_create(descriptor.0, parameters.0))?;
             nw_browser_set_queue(browser.0, queue.0);
             nw_browser_set_state_changed_handler(browser.0, &*changed);
@@ -279,10 +257,10 @@ struct Connection<'a> {
     stop: &'a AtomicBool,
     /// Received, and not read yet.
     rest: Vec<u8>,
+    used: usize,
 }
 
 impl<'a> Connection<'a> {
-    /// Returns once both have shown that they have the key.
     fn open(connection: Object, stop: &'a AtomicBool) -> Result<Connection<'a>, String> {
         let (events, happened) = channel();
         let changed = on_state(events, 3, 4);
@@ -293,7 +271,7 @@ impl<'a> Connection<'a> {
             nw_connection_set_state_changed_handler(connection.0, &*changed);
             nw_connection_start(connection.0);
         }
-        let opened = Connection { connection, _queue: queue, stop, rest: Vec::new() };
+        let opened = Connection { connection, _queue: queue, stop, rest: Vec::new(), used: 0 };
         let mut why = "The other device didn't answer.".to_string();
         let until = Instant::now() + Duration::from_secs(15);
         loop {
@@ -308,36 +286,11 @@ impl<'a> Connection<'a> {
         }
     }
 
-    /// The name of what it goes over: `awdl0` is directly from device to device.
-    fn route(&self) -> String {
-        // SAFETY: each result is checked, and the text is ours to free.
-        let address = unsafe {
-            let find = || {
-                let path = Object::own(nw_connection_copy_current_path(self.connection.0)).ok()?;
-                let here = Object::own(nw_path_copy_effective_local_endpoint(path.0)).ok()?;
-                let text = nw_endpoint_copy_address_string(here.0);
-                if text.is_null() {
-                    return None;
-                }
-                let address = CStr::from_ptr(text).to_string_lossy().into_owned();
-                free(text.cast());
-                Some(address)
-            };
-            find().unwrap_or_default()
-        };
-        // Not the address itself, which someone may copy into a message.
-        match address.split_once('%') {
-            Some((_, name)) => name.to_string(),
-            None if address.starts_with("127.") || address == "::1" => "lo0".into(),
-            None if address.is_empty() => "unknown".into(),
-            None => "network".into(),
-        }
-    }
-
     fn wait<T>(&self, done: &Receiver<Result<T, String>>) -> io::Result<T> {
         match next(done, self.stop, Instant::now() + PATIENCE) {
-            Ok(result) => result.map_err(io::Error::other),
-            Err(()) => Err(io::Error::other("The other device didn't answer.")),
+            // Usually it has just gone out of reach.
+            Ok(result) => result.map_err(|why| io::Error::new(io::ErrorKind::ConnectionAborted, why)),
+            Err(()) => Err(io::ErrorKind::TimedOut.into()),
         }
     }
 }
@@ -351,7 +304,7 @@ impl Drop for Connection<'_> {
 
 impl Write for Connection<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let part = &bytes[..bytes.len().min(256 << 10)];
+        let part = &bytes[..bytes.len().min(PART)];
         let (tell, done) = channel();
         let sent = RcBlock::new(move |error: Raw| drop(tell.send(problem(error).map_or(Ok(()), Err))));
         let data = Data::new(part);
@@ -367,7 +320,7 @@ impl Write for Connection<'_> {
 
 impl Read for Connection<'_> {
     fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        if self.rest.is_empty() && !into.is_empty() {
+        if self.used == self.rest.len() && !into.is_empty() {
             let (tell, done) = channel();
             let came = RcBlock::new(move |data: Raw, _context: Raw, _complete: Bool, error: Raw| {
                 let mut bytes = Vec::new();
@@ -389,12 +342,12 @@ impl Read for Connection<'_> {
                 });
             });
             // SAFETY: the connection keeps the block until it is called.
-            unsafe { nw_connection_receive(self.connection.0, 1, 256 << 10, &*came) }
-            self.rest = self.wait(&done)?;
+            unsafe { nw_connection_receive(self.connection.0, 1, PART as u32, &*came) }
+            (self.rest, self.used) = (self.wait(&done)?, 0);
         }
-        let count = self.rest.len().min(into.len());
-        into[..count].copy_from_slice(&self.rest[..count]);
-        self.rest.drain(..count);
+        let count = (self.rest.len() - self.used).min(into.len());
+        into[..count].copy_from_slice(&self.rest[self.used..self.used + count]);
+        self.used += count;
         Ok(count)
     }
 }
@@ -411,56 +364,66 @@ fn next<T>(from: &Receiver<T>, stop: &AtomicBool, until: Instant) -> Result<T, (
     Err(())
 }
 
-pub(crate) fn attempt(role: Role, pair: &Pair, stop: &AtomicBool, report: &dyn Fn(Step)) -> Result<(), String> {
-    let trouble = |what: String| report(Step::Trouble { what, last: false });
-    let start = Instant::now();
+pub fn listen(name: &str, stop: &AtomicBool, with: &(dyn Fn(Box<dyn Stream + '_>) + Sync)) -> Result<(), String> {
     let (events, happened) = channel();
-    // One of them stays for as long as this goes on.
-    let (_listener, _browser) = match role {
-        Role::ShowsCode => (Some(Listener::start(pair, &events)?), None),
-        Role::GetsCode => (None, Some(Browser::start(pair, &events)?)),
-    };
-    // Once started, only the other can end it.
-    let forever = start + Duration::from_secs(24 * 60 * 60);
-    let mut found: Option<Object> = None;
-    loop {
-        // An address that didn't work the first time is tried again.
-        let until = if found.is_some() { Instant::now() + Duration::from_secs(2) } else { forever };
-        let connection = match next(&happened, stop, until) {
-            Ok(Event::Ready) => {
-                report(Step::Started);
-                continue;
-            }
-            Ok(Event::Trouble(what)) => {
-                trouble(what);
-                continue;
-            }
-            Ok(Event::Failed(what)) => return Err(what),
-            Ok(Event::Other(connection)) if role == Role::ShowsCode => connection,
-            Ok(Event::Other(address)) => {
-                if found.is_none() {
-                    report(Step::Found { seconds: start.elapsed().as_secs_f64() });
+    let _listener = Listener::start(name, &events)?;
+    let busy = AtomicUsize::new(0);
+    std::thread::scope(|threads| {
+        let mut trouble = None;
+        while !stop.load(Ordering::Relaxed) {
+            match next(&happened, stop, Instant::now() + PATIENCE) {
+                Ok(Event::Other(connection)) if busy.load(Ordering::Relaxed) < MOST_AT_ONCE => {
+                    trouble = None;
+                    busy.fetch_add(1, Ordering::Relaxed);
+                    let busy = &busy;
+                    threads.spawn(move || {
+                        if let Ok(connection) = Connection::open(connection, stop) {
+                            with(Box::new(connection));
+                        }
+                        busy.fetch_sub(1, Ordering::Relaxed);
+                    });
                 }
-                // SAFETY: an address that was found, and parameters that the connection keeps.
-                let connection = Object::own(unsafe { nw_connection_create(address.0, encrypted(pair)?.0) })?;
-                found = Some(address);
-                connection
+                Ok(Event::Failed(why)) => return Err(why),
+                Ok(Event::Ready) => trouble = None,
+                // The system goes on trying by itself. If that takes long, say so and start afresh.
+                Ok(Event::Trouble(why)) => trouble = Some(why),
+                Ok(Event::Other(_)) => {}
+                Err(()) => trouble.take().map_or(Ok(()), Err)?,
             }
-            Err(()) if stop.load(Ordering::Relaxed) => return Ok(()),
-            Err(()) => match &found {
-                // SAFETY: as above.
-                Some(address) => Object::own(unsafe { nw_connection_create(address.0, encrypted(pair)?.0) })?,
-                None => return Err("Nothing was found.".into()),
-            },
-        };
-        let result = Connection::open(connection, stop).and_then(|mut connection| {
-            report(Step::Connected { seconds: start.elapsed().as_secs_f64(), route: connection.route() });
-            talk(role, &mut connection, report).map_err(|e| e.to_string())
-        });
-        match result {
-            Ok(()) => return Ok(()),
-            Err(_) if stop.load(Ordering::Relaxed) => return Ok(()),
-            Err(what) => trouble(what),
         }
-    }
+        Ok(())
+    })
+}
+
+pub fn find<T>(
+    name: &str,
+    stop: &AtomicBool,
+    with: &mut dyn FnMut(Box<dyn Stream + '_>) -> T,
+) -> Result<Option<T>, String> {
+    let connection = {
+        let (events, happened) = channel();
+        let _browser = Browser::start(name, &events)?;
+        loop {
+            // No end to it: the other device may come near at any time.
+            let until = Instant::now() + Duration::from_secs(24 * 60 * 60);
+            match next(&happened, stop, until) {
+                Ok(Event::Ready) => {}
+                Ok(Event::Trouble(why) | Event::Failed(why)) => return Err(why),
+                Ok(Event::Other(address)) => {
+                    // SAFETY: an address that was found, and parameters that the connection keeps.
+                    let connection = Object::own(unsafe { nw_connection_create(address.0, parameters()?.0) })?;
+                    match Connection::open(connection, stop) {
+                        Ok(connection) => break connection,
+                        // It may just have gone, or may be found at another address.
+                        Err(_) => {
+                            pause(Duration::from_secs(1), stop);
+                            return Ok(None);
+                        }
+                    }
+                }
+                Err(()) => return Ok(None),
+            }
+        }
+    };
+    Ok(Some(with(Box::new(connection))))
 }

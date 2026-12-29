@@ -15,6 +15,8 @@ use tauri::{AppHandle, Manager, State};
 #[derive(Default)]
 struct App {
     project: Option<Project>,
+    /// Opened for a moment to exchange something with one's other device.
+    aside: Option<Project>,
     /// What the interface sent last: a PDF being looked at, or a document to save.
     held: Option<Vec<u8>>,
     /// While an AI assistant from outside may read the project.
@@ -52,8 +54,24 @@ impl App {
 
     fn opened(&mut self, project: Project) -> Reply<Snapshot> {
         let snapshot = project.snapshot()?;
-        *self = App { project: Some(project), ..App::default() };
+        self.close();
+        self.project = Some(project);
         Ok(snapshot)
+    }
+
+    fn close(&mut self) {
+        self.tidy();
+        *self = App::default();
+    }
+
+    fn tidy(&mut self) {
+        let Some(project) = self.aside.take() else { return };
+        // The connection was lost before anything of it arrived.
+        if !project.has_begun().unwrap_or(true) {
+            let root = project.root().to_path_buf();
+            drop(project);
+            let _ = std::fs::remove_dir_all(root);
+        }
     }
 
     /// Do something, and show what the project looks like afterwards.
@@ -64,7 +82,8 @@ impl App {
     }
 }
 
-/// An iPad app can't use a folder that OneDrive or Nextcloud keep up to date.
+/// An iPad app can't use a folder that OneDrive or Nextcloud keep up to date. It gets work from
+/// colleagues through one's computer (`nearby`).
 /// Debug builds can try out on a computer what that is like.
 fn can_share() -> bool {
     !(cfg!(mobile) || (cfg!(debug_assertions) && std::env::var_os("RELECTA_LIKE_IPAD").is_some()))
@@ -111,6 +130,8 @@ struct Kept {
     /// Private interpretations and unfinished field notes.
     private: usize,
     has_folder: bool,
+    /// If it is on one's other device too.
+    nearby: Option<Synced>,
     /// Only an earlier Relecta can open it.
     old: bool,
 }
@@ -119,8 +140,6 @@ struct Kept {
 struct Home {
     projects: Vec<Kept>,
     can_share: bool,
-    /// Whether a direct connection can be tried out.
-    nearby: bool,
     /// Names of backups that can be restored without choosing a file.
     backups: Vec<String>,
 }
@@ -140,6 +159,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
                 unshared: glance.unshared,
                 private: glance.private,
                 has_folder: glance.has_folder,
+                nearby: glance.nearby,
                 old: false,
             });
         } else if let Some(name) = old_project(&path) {
@@ -149,6 +169,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
                 unshared: 0,
                 private: 0,
                 has_folder: false,
+                nearby: None,
                 old: true,
             });
         }
@@ -164,17 +185,20 @@ fn home(handle: AppHandle) -> Reply<Home> {
         }
         backups.sort();
     }
-    Ok(Home { projects, can_share: can_share(), nearby: relecta_nearby::available(), backups })
+    Ok(Home { projects, can_share: can_share(), backups })
 }
 
 /// Delete Relecta's own copy of a project. Never one from an earlier version.
 #[tauri::command(async)]
-fn remove_project(handle: AppHandle, path: String) -> Reply<()> {
+fn remove_project(handle: AppHandle, app: Shared, path: String) -> Reply<()> {
     let path = Path::new(&path);
     if path.parent() != Some(&projects_dir(&handle)?) || path.file_name().is_none() {
         return Err(failure("That project can't be removed here."));
     }
     Project::glance(path)?;
+    // Nothing may arrive in it meanwhile.
+    let mut app = lock(&app);
+    app.tidy();
     // Refuses if another window has it open.
     drop(Project::open(path)?);
     std::fs::remove_dir_all(path).map_err(Error::from)?;
@@ -192,10 +216,12 @@ fn create_project(handle: AppHandle, app: Shared, name: String, coder: String) -
 
 #[tauri::command(async)]
 fn open_project(app: Shared, path: String) -> Reply<Snapshot> {
+    let path = full_path(&path)?;
+    let mut app = lock(&app);
     // It may be this very project that is still open.
-    close_project(app.clone());
-    let project = Project::open(&full_path(&path)?)?;
-    lock(&app).opened(project)
+    app.close();
+    let project = Project::open(&path)?;
+    app.opened(project)
 }
 
 #[tauri::command(async)]
@@ -270,7 +296,7 @@ fn save_document(handle: AppHandle, app: Shared, path: Option<String>, replace: 
 
 #[tauri::command(async)]
 fn close_project(app: Shared) {
-    *lock(&app) = App::default();
+    lock(&app).close();
 }
 
 #[tauri::command(async)]
@@ -589,11 +615,17 @@ pub fn run() {
     } else {
         builder
     };
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(stay())
         .manage(Mutex::new(App::default()))
-        .manage(nearby::Trial::default())
+        .manage(nearby::Nearby::default())
+        .setup(|app| {
+            nearby::resume(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             home,
             remove_project,
@@ -647,8 +679,11 @@ pub fn run() {
             reject_code,
             forget_rejected,
             snapshot,
-            nearby::try_nearby,
-            nearby::stop_nearby,
+            nearby::nearby,
+            nearby::pair,
+            nearby::stop_pairing,
+            nearby::unpair,
+            nearby::copy_here,
             #[cfg(desktop)]
             assistant::allow_assistant,
             #[cfg(desktop)]

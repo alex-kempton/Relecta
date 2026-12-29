@@ -10,7 +10,7 @@ use crate::change::{time_text, FORMAT, OLDEST};
 use crate::error::{msg, Error, Result};
 use crate::folder::place;
 use crate::id::{random_name, Id};
-use crate::suggest;
+use crate::{nearby, suggest};
 
 const DATABASE: &str = "project.db";
 const COPIES: &str = "copies";
@@ -66,6 +66,7 @@ impl Store {
         let store = connect(root)?;
         store.db.execute_batch(TABLES)?;
         store.db.execute_batch(suggest::TABLES)?;
+        store.db.execute_batch(nearby::TABLES)?;
         store.set("format", &FORMAT.to_string())?;
         Ok(store)
     }
@@ -88,6 +89,7 @@ impl Store {
         // From now on it may hold what the version before doesn't know.
         store.set("format", &FORMAT.to_string())?;
         store.db.execute_batch(suggest::TABLES)?;
+        store.db.execute_batch(nearby::TABLES)?;
         Ok(store)
     }
 
@@ -178,7 +180,7 @@ impl Store {
             "INSERT INTO changes VALUES (?1, ?2, 0, 0, NULL)"
         };
         self.db.prepare_cached(table)?.execute(params![id.to_string(), line])?;
-        Ok(())
+        if private { Ok(()) } else { self.is_back(id) }
     }
 
     /// Something that is in the shared folder.
@@ -190,7 +192,7 @@ impl Store {
                     sent = 1, file = CASE in_folder WHEN 1 THEN file ELSE ?3 END, in_folder = 1",
             )?
             .execute(params![id.to_string(), line, file])?;
-        Ok(())
+        self.is_back(id)
     }
 
     /// The share file a change came in.
@@ -200,6 +202,7 @@ impl Store {
     }
 
     pub fn remove(&self, id: Id) -> Result<()> {
+        self.note_taken(id)?;
         for table in ["changes", "private"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id.to_string()])?;
         }

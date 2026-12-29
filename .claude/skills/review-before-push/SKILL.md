@@ -36,8 +36,8 @@ test where possible, before calling it one.
 
 ## Tests
 Run all of them, independent ones at the same time: `npm test`, `npx tsc --noEmit`,
-`cargo test -p relecta-core -- --include-ignored`,
-`cargo clippy -p relecta-core -p relecta --all-targets`, the debug build, and on Linux
+`cargo test -p relecta-core -- --include-ignored`, `cargo test -p relecta-nearby`,
+`cargo clippy -p relecta-core -p relecta-nearby -p relecta --all-targets`, the debug build, and on Linux
 the end-to-end test (see README).
 
 ## Finish

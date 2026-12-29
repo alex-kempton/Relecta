@@ -60,6 +60,16 @@ impl Known {
         self.order.iter().map(|id| (*id, &self.changes[id].0))
     }
 
+    /// Also if it can't be used, or not yet.
+    pub fn all_get(&self, id: Id) -> Option<&Change> {
+        self.changes.get(&id).map(|(c, _)| c)
+    }
+
+    /// Also what can't be used, or not yet. In no order.
+    pub fn all(&self) -> impl Iterator<Item = (Id, &Change)> {
+        self.changes.iter().map(|(id, (change, _))| (*id, change))
+    }
+
     pub fn is_private(&self, id: Id) -> bool {
         self.private.contains(&id)
     }

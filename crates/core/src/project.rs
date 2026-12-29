@@ -1,5 +1,6 @@
 //! A project on this computer, and everything people can do with it.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,6 +19,7 @@ use crate::history::history;
 use crate::id::{random_name, Id};
 use crate::known::{Known, Verdict};
 use crate::model::*;
+use crate::nearby::{synced, Stamp, Synced};
 use crate::pdf;
 use crate::suggest;
 use crate::state::{find_loop, latest, work_out};
@@ -30,7 +32,7 @@ static REVISION: AtomicU64 = AtomicU64::new(1);
 const FULL_SHARE: usize = 50 << 20;
 
 pub struct Project {
-    root: PathBuf,
+    pub(crate) root: PathBuf,
     pub(crate) store: Store,
     pub(crate) known: Known,
     pub(crate) me: Option<Id>,
@@ -43,6 +45,10 @@ pub struct Project {
     last: OffsetDateTime,
     /// Edits of interpretations that a later save of the same spell of writing replaced.
     swapped: HashMap<Id, Id>,
+    /// Edits that were taken back on one's other device, and what each had replaced.
+    pub(crate) taken_edits: HashMap<Id, Heads>,
+    /// Worked out at this many changes of the database.
+    pub(crate) stamped: RefCell<Option<(u64, Stamp)>>,
     /// The latest look at the shared folder.
     seen: Seen,
 }
@@ -102,6 +108,8 @@ pub struct Glance {
     /// Private interpretations, unfinished field notes, and whether anything typed wasn't added yet.
     pub private: usize,
     pub has_folder: bool,
+    /// If it is on one's other device too.
+    pub nearby: Option<Synced>,
 }
 
 pub(crate) fn required(value: &str, what: &str) -> Result<String> {
@@ -180,10 +188,11 @@ impl Project {
             unshared: unshared(&db)?,
             private: db.query_row(private, [], |r| r.get::<_, i64>(0))? as usize,
             has_folder: setting(&db, "folder")?.is_some(),
+            nearby: synced(&db)?,
         })
     }
 
-    fn load(store: Store) -> Result<Self> {
+    pub(crate) fn load(store: Store) -> Result<Self> {
         let Some(id) = store.get_id("project")? else { return msg("That isn't a Relecta project.") };
         let mut project = Project {
             root: store.root.clone(),
@@ -195,6 +204,8 @@ impl Project {
             fingerprint: String::new(),
             last: OffsetDateTime::UNIX_EPOCH,
             swapped: HashMap::new(),
+            taken_edits: HashMap::new(),
+            stamped: RefCell::new(None),
             seen: Seen::default(),
             store,
         };
@@ -203,7 +214,7 @@ impl Project {
     }
 
     /// Start again from what is stored.
-    fn reload(&mut self) -> Result<()> {
+    pub(crate) fn reload(&mut self) -> Result<()> {
         let mut known = Known::new(self.id()?);
         for id in self.store.text_ids()? {
             // A damaged text is reported when it is opened.
@@ -224,7 +235,7 @@ impl Project {
         self.refresh()
     }
 
-    fn refresh(&mut self) -> Result<()> {
+    pub(crate) fn refresh(&mut self) -> Result<()> {
         self.me = self.store.get_id("me")?.filter(|id| self.known.get(*id).is_some());
         self.state = work_out(&self.known, true);
         self.open = self.known.has_private().then(|| work_out(&self.known, false));
@@ -233,7 +244,12 @@ impl Project {
         Ok(())
     }
 
-    fn id(&self) -> Result<Id> {
+    /// Where it is kept.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn id(&self) -> Result<Id> {
         self.store.get_id("project")?.ok_or_else(|| Error::Message("That isn't a Relecta project.".into()))
     }
 
@@ -273,6 +289,7 @@ impl Project {
             revision: REVISION.fetch_add(1, Ordering::Relaxed),
             can_share_again: !self.lost_files()?.is_empty(),
             fingerprint: self.fingerprint.clone(),
+            nearby: self.synced()?,
         })
     }
 
@@ -1005,6 +1022,11 @@ impl Project {
                         *id = *newer;
                     }
                 }
+                // What was being edited went on elsewhere. This stands beside it, as if made without seeing that.
+                while let Some(at) = ids.iter().position(|id| self.known.verdict(*id).is_none()) {
+                    let Some(before) = self.taken_edits.get(&ids.swap_remove(at)) else { continue };
+                    ids.extend(before.get(field).into_iter().flatten());
+                }
                 ids.sort();
                 ids.dedup();
                 // Editing continues one version. Only `decide` replaces rivals.
@@ -1305,7 +1327,7 @@ impl Project {
     /// After restoring a backup, something that is private here can turn out to
     /// have been shared since. What differs here goes on as a new, private interpretation,
     /// so that nothing is lost and nothing is shared that wasn't.
-    fn accept_as_shared(&mut self, arrived: &[(Id, Change, String)]) -> Result<()> {
+    pub(crate) fn accept_as_shared(&mut self, arrived: &[(Id, Change, String)]) -> Result<()> {
         let me = self.me;
         let shared: HashSet<Id> =
             arrived.iter().map(|(id, ..)| *id).filter(|id| self.known.is_private(*id)).collect();

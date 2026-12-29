@@ -35,16 +35,16 @@ Status: early prototype. Don't rely on it as the only copy of real data.
 
 ## Privacy and security
 
-**What stays on your computer**
+**What stays on the device where you wrote it**
 
 - Unfinished field notes.
 - Interpretations marked private, and which folder they are in. Where a shared one links to it,
   colleagues see "private interpretation". The folders themselves are shared, with their names.
-- Everything you do until you press Share, and all of it if you never do.
 - What an AI assistant suggests, until you accept it.
 
-Relecta contacts no server and has no accounts. It only writes to the folder you choose. The one way in which
-more can leave your computer is an [AI assistant](#using-an-ai-assistant), if you turn that on.
+Everything else stays there too until you press Share. Relecta contacts no server and has no accounts. There are two
+more ways in which something can leave your computer, if you turn them on: an [AI assistant](#using-an-ai-assistant),
+and [your own second device](#on-your-computer-and-your-ipad).
 
 **What sharing means**
 
@@ -102,6 +102,24 @@ or connects to an address (Streamable HTTP). Relecta shows the settings for both
 If you find a security problem, please report it privately through the
 repository's *Security* tab rather than in a public issue.
 
+## On your computer and your iPad
+
+Connect the two once, on Relecta's start page: the computer shows a code, and you scan or type it on the iPad.
+Then choose which projects to copy. From then on they sync directly whenever Relecta is open on both and they are
+near each other, without the internet or a cloud.
+
+- A Mac and an iPad with Wi-Fi and Bluetooth on don't need a shared network. With Linux, both have to be on the same one,
+  and it has to let devices reach each other, which guest and university networks often don't.
+- **Only connect a device that is yours.** It can copy every project.
+- The connection is encrypted, and only a device with the key gets in. The key is on both devices, outside the
+  projects and backups. Relecta uses the [Noise protocol](https://noiseprotocol.org) through the library `snow`, which has not had a
+  formal audit.
+- While Relecta is open on a connected computer, others on the same network can see that it is running there. On a Mac they also
+  see the Mac's name, as with a shared printer.
+- Colleagues get work from your iPad when you press Share on your computer.
+- Private interpretations and unfinished field notes don't come along.
+- What you delete before it was ever shared disappears from both.
+
 ## Run it
 
 Relecta runs on Linux, Mac and iPad from the same code. You need
@@ -122,14 +140,21 @@ npm run tauri dev
 brew install cocoapods
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim   # Intel Mac: also x86_64-apple-ios
 npm install
-npm run tauri ios init                                      # once
+npm run tauri ios init                                      # once, and after changes to src-tauri/ios-project.yml
 npm run tauri ios dev                                       # then choose an iPad
 ```
 
-**Your own iPad.** Connect it by cable, run `npm run tauri ios dev -- --open`, choose
-your Apple account under *Signing & Capabilities* in Xcode, and press Run.
+**Your own iPad.** After the steps above:
 
-Sharing doesn't work on iPad yet: you can do everything else there, on your own.
+1. Connect it by cable and turn on *Developer Mode* on it, in Settings, Privacy & Security. It restarts.
+2. Run `npm run tauri ios run -- --open` and leave it running. Xcode opens.
+3. In Xcode, choose your Apple account as *Team* under *Signing & Capabilities*, choose your iPad at the top, and press Run.
+4. The first time, the iPad refuses to open Relecta. Trust yourself in Settings, General, VPN & Device Management.
+
+With a free Apple account, the app opens for 7 days. After that, press Run again. Your projects stay, as long as you
+don't delete the app.
+
+On iPad you can't choose a shared folder, or join one. Your computer passes your work on.
 Backups and Word documents appear in the Files app under *On My iPad*, *Relecta*. Projects are included in
 the iPad's backups, such as iCloud Backup, unless you turn that off for Relecta in Settings.
 
@@ -149,6 +174,7 @@ Everyone who shares a project should use the same version.
 ```sh
 npm test                                       # reading PDFs and finding passages on the page
 cargo test -p relecta-core                      # two and three people sharing a project
+cargo test -p relecta-nearby                    # two devices finding each other and syncing
 npm run tauri build -- --debug --no-bundle     # build, then (Linux only):
 xvfb-run -s "-screen 0 1400x1200x24" npm run e2e
 ```

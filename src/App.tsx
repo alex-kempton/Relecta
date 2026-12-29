@@ -14,6 +14,7 @@ import { DropZone, useFileDrag } from "./DropZone";
 import { ExportDialog } from "./ExportDialog";
 import { Foldered, NewFolder } from "./Folders";
 import { FieldNotes, Interpretations } from "./Lists";
+import { describe, lastSynced, SyncedDialog, useNearby } from "./Nearby";
 import { NoteView } from "./NoteView";
 import { Reader } from "./Reader";
 import { Search } from "./Search";
@@ -58,7 +59,7 @@ export function App() {
   const [home, setHome] = useState<Home | null>(null);
   const list = useSideBar("list", { usual: 270, min: 180, max: 480 });
   const details = useSideBar("details", { usual: 250, min: 200, max: 560 });
-  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | "assistant" | null>(null);
+  const [dialog, setDialog] = useState<"share" | "waiting" | "backup" | "assistant" | "synced" | null>(null);
   // Asked to close the window or the project while something isn't shared or saved.
   const [closing, setClosing] = useState<{ what: "window" | "project"; unsaved: boolean } | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
@@ -69,6 +70,7 @@ export function App() {
   const [hideSuggested, setHideSuggested] = useState(() => localStorage.getItem(HIDE_SUGGESTED) !== null);
   const searchField = useRef<HTMLInputElement>(null);
   const dragging = useFileDrag();
+  const [other] = useNearby();
 
   const run: Run = useCallback(async (work) => {
     setError(null);
@@ -126,11 +128,12 @@ export function App() {
     };
   }, [path, folder, setSnap]);
 
-  // An assistant suggested something, also while a source is open.
+  // An assistant suggested something, or there is news from one's other device.
   useEffect(() => {
     if (!path) return;
-    const listening = listen("suggested", () => api.snapshot().then(setSnap, () => {}));
-    return () => void listening.then((stop) => stop());
+    const show = () => void api.snapshot().then(setSnap, () => {});
+    const listening = ["suggested", "arrived"].map((event) => listen(event, show));
+    return () => listening.forEach((l) => void l.then((stop) => stop()));
   }, [path, setSnap]);
 
   // Set by an open text: saves what has been typed so far, and says if it could.
@@ -323,6 +326,11 @@ export function App() {
         {waiting(snap) > 0 && (
           <button id="waiting" onClick={() => setDialog("waiting")}>
             To decide<span className="count">{waiting(snap)}</span>
+          </button>
+        )}
+        {other?.with && (
+          <button id="synced" title={lastSynced(snap.nearby) ?? undefined} onClick={() => setDialog("synced")}>
+            {describe(snap.nearby, other)}
           </button>
         )}
         <Menu id="project-menu" label="Project ▾">
@@ -608,6 +616,9 @@ export function App() {
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
       {dialog === "assistant" && (
         <AssistantDialog access={access} onAccess={setAccess} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "synced" && other?.with && (
+        <SyncedDialog synced={snap.nearby} other={other} canShare={home.can_share} onClose={() => setDialog(null)} />
       )}
       {dialog === "backup" && (
         <BackupDialog snap={snap} choosePlace={home.can_share} onClose={() => setDialog(null)} />

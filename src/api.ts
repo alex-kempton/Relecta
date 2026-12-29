@@ -175,6 +175,8 @@ export interface Snapshot {
   without_pdf: string[];
   folder: string | null;
   unshared: number;
+  /** If it is on one's other device too. */
+  nearby: Synced | null;
   messages: string[];
   can_share_again: boolean;
   fingerprint: string;
@@ -186,26 +188,40 @@ export interface Kept {
   /** Private interpretations and unfinished field notes. */
   private: number;
   has_folder: boolean;
+  /** If it is on one's other device too. */
+  nearby: Synced | null;
   /** Made with an earlier version of Relecta. */
   old: boolean;
 }
 export interface Home {
   projects: Kept[];
   can_share: boolean;
-  /** Whether a direct connection can be tried out. */
-  nearby: boolean;
   /** Backups that can be restored without choosing a file, on iPad. */
   backups: string[];
 }
-/** What happens while two devices try to connect directly. */
-export type Step =
-  | { step: "started" }
-  | { step: "found"; seconds: number }
-  | { step: "connected"; seconds: number; route: string }
-  | { step: "message"; text: string }
-  | { step: "speed"; round_trip_ms: number; megabytes_per_second: number }
-  | { step: "done" }
-  | { step: "trouble"; what: string; last: boolean };
+/** How a project was last the same on one's other device. */
+export interface Synced {
+  /** Empty until everything has been exchanged once. */
+  at: string;
+  /** Whether nothing has changed here since. */
+  all: boolean;
+}
+export interface OtherDevice {
+  /** Whether the code is shown here, or typed. */
+  shows_code: boolean;
+  /** Whether it can be scanned here instead. */
+  can_scan: boolean;
+  /** What kind of device it is, once there is one. */
+  with: string | null;
+  code: string | null;
+  /** The same, to scan. */
+  picture: { size: number; dots: string } | null;
+  pairing: boolean;
+  connected: boolean;
+  trouble: string | null;
+  /** Projects that aren't here. */
+  theirs: { id: string; name: string; coming: boolean }[];
+}
 export interface HistoryEntry {
   author: string;
   message: string;
@@ -304,8 +320,11 @@ export const api = {
   forgetRejected: (id: string) => invoke<Snapshot>("forget_rejected", { id }),
   /** Until the project is closed. `renew` makes a new key. */
   allowAssistant: (renew: boolean) => invoke<Access>("allow_assistant", { renew }),
-  /** Without a code, this device shows one. Returns the code. */
-  tryNearby: (code: string | null) => invoke<string>("try_nearby", { code }),
-  stopNearby: () => invoke<void>("stop_nearby"),
+  nearby: () => invoke<OtherDevice>("nearby"),
+  /** A computer makes the code, and an iPad is told it. */
+  pair: (code: string | null) => invoke<void>("pair", { code }),
+  stopPairing: () => invoke<void>("stop_pairing"),
+  unpair: () => invoke<void>("unpair"),
+  copyHere: (id: string) => invoke<void>("copy_here", { id }),
   stopAssistant: () => invoke<void>("stop_assistant"),
 };

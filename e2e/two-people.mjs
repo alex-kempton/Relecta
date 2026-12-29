@@ -1144,6 +1144,88 @@ try {
   const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
   assert(kept.includes(`${sha(pdf)}.pdf`) && !kept.includes(`${sha(named)}.pdf`));
 
+  // Ana's iPad is Cy's device from here on. It is connected with a code, once.
+  await cy.menu("project", "Close project");
+  // Of her two copies, she keeps the one that is shared.
+  const restored = await ana.run(
+    `return [...document.querySelectorAll(".recent .row")].find((li) => !li.textContent.includes("not shared yet")).lastElementChild`,
+  );
+  await ana.call("POST", `/element/${restored[ELEMENT]}/click`, {});
+  await ana.click("dialog button.danger");
+  await ana.find("body:not(:has(.recent li + li))");
+  await ana.click("#pair");
+  await ana.click("#show-code");
+  const code = await ana.run("return arguments[0].textContent", { [ELEMENT]: await ana.find("#nearby-code") });
+  await ana.shot("50-code");
+  await cy.click("#pair");
+  await cy.type("#type-code", "ABCD");
+  await cy.click("dialog button.primary");
+  await cy.find("dialog .error", "16 letters");
+  await cy.type("#type-code", code.toLowerCase(), { clear: true });
+  await cy.click("dialog button.primary");
+  await cy.shot("51-type-code");
+  await cy.find("#other-state", "Connected");
+  await ana.find("#other-state", "Connected");
+  await ana.find("#theirs li", "On my own");
+  // Nothing is copied until it is asked for.
+  await cy.click("[aria-label='Copy Patient experience here']");
+  await cy.find(".recent button:not(:disabled)", "Same on your Linux computer");
+  await ana.find(".recent button", "Same on your iPad");
+  // Cy's device has two copies of this one. Only one of them takes part.
+  await ana.click("[aria-label='Copy On my own here']");
+  await ana.find(".recent button", "On my own");
+  await cy.find(".recent li:has(small) button", "On my own");
+  await ana.find("body:has(.recent li + li):not(:has(#theirs))");
+  assert.equal(await cy.run("return document.querySelectorAll('.recent small').length"), 2);
+  await Promise.all([ana.shot("52-paired"), cy.shot("53-paired-ipad")]);
+
+  // Both have it open. What one does appears on the other, but not private texts.
+  await Promise.all([ana, cy].map((p) => p.click(".recent button", "Patient experience")));
+  await cy.open(".sources button", "Interview 1");
+  await cy.find("mark", "I never");
+  await cy.touchSelect("Interviewer: And later on?");
+  await cy.type("#pick-code", "Asked on the iPad\uE007");
+  await ana.find(".codes button", "Asked on the iPad");
+  await cy.open("[aria-label='Add an interpretation']");
+  await cy.type("#new-interpretation", "Only on the iPad");
+  await cy.click(".keep-private");
+  await cy.click("button.primary", "Add");
+  await cy.find("#synced", "Same on your");
+  await ana.open(".codes button", "Asked on the iPad");
+  await ana.type("#definition", "Written on the computer");
+  await ana.click("#save-code");
+  await cy.open(".codes button", "Asked on the iPad");
+  for (let i = 0; (await cy.run("return document.querySelector('#definition').value")) !== "Written on the computer"; i++) {
+    assert(i < 100, "the definition arrives while the code is open");
+    await sleep(100);
+  }
+  await ana.find("#synced", "Same on your iPad");
+  await cy.click("#synced");
+  await cy.find("#last-synced");
+  await cy.shot("54-synced");
+  await cy.click("dialog button", "Close");
+  assert(!(await ana.text()).includes("Only on the iPad"));
+  await ana.shot("55-synced-computer");
+  // It goes to colleagues when Ana shares it.
+  await ana.find("#share .count");
+  await ana.share("Worked on my iPad");
+  await ana.find("#share:not(:has(.count:not(.attention)))");
+  await ana.find("#synced", "Same on your iPad");
+  assert(!inFolder(ana).includes("Only on the iPad"));
+
+  // Disconnected on one is disconnected on both. The projects stay.
+  await Promise.all([ana, cy].map((p) => p.menu("project", "Close project")));
+  await ana.click("#unpair");
+  await ana.shot("56-unpair");
+  await ana.click("dialog button.danger");
+  await ana.find("#pair");
+  await cy.find("#pair");
+  await cy.find(".recent button", "Patient experience");
+  for (const p of ["Ana", "Cy"]) {
+    assert(!readdirSync(join(dir, p, "data"), { recursive: true }).some((f) => f.includes("nearby.json")));
+  }
+  await cy.click(".recent button", "On my own");
+
   // Nothing can open in place of the app.
   for (const page of ["https://example.org/", "http://127.0.0.1:9/", pathToFileURL(pdf).href]) {
     await cy.run("location.href = arguments[0]", page).catch(() => {});

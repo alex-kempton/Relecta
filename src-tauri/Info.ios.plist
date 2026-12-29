@@ -7,12 +7,14 @@
   <true/>
   <key>LSSupportsOpeningDocumentsInPlace</key>
   <true/>
-  <!-- For the trial of a direct connection. The same name is in crates/nearby. -->
+  <key>NSCameraUsageDescription</key>
+  <string>To scan the code that Relecta shows on your computer. No picture is kept.</string>
+  <!-- To find one's other device. The same name is in crates/nearby. -->
   <key>NSLocalNetworkUsageDescription</key>
   <string>To find your other device near you, and connect to it directly.</string>
   <key>NSBonjourServices</key>
   <array>
-    <string>_relecta-trial._tcp</string>
+    <string>_relecta._tcp</string>
   </array>
 </dict>
 </plist>

@@ -17,7 +17,12 @@ relecta-core = { path = "../crates/core" }
 relecta-nearby = { path = "../crates/nearby" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+qrcodegen = "1.8"
 serde_json = "1"
+
+# To scan the code of one's computer.
+[target.'cfg(target_os = "ios")'.dependencies]
+tauri-plugin-barcode-scanner = "2.5"
 
 # To let an AI assistant in. Not on iPad.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]

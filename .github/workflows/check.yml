@@ -78,7 +78,8 @@ jobs:
           app=$(find src-tauri/gen/apple/build -name "*.app" -type d | head -1)
           # Without this, people can't get at their backups.
           plutil -extract UIFileSharingEnabled raw "$app/Info.plist" | grep true
-          plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep relecta-trial
+          plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep _relecta._tcp
+          plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
           xcrun simctl install "$IPAD" "$app"
           xcrun simctl launch "$IPAD" org.relecta.relecta
           sleep 20

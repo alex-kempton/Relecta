@@ -465,9 +465,15 @@ aside li .decide small { display: block; }
 .passages .decide button { display: inline-block; width: auto; text-align: center; border: 1px solid var(--edge); border-radius: 6px; padding: 5px 11px; }
 
 /* Trying out a direct connection */
-.nearby { display: grid; gap: 12px; justify-items: start; }
-.welcome .nearby form { display: flex; width: 100%; margin: 0; padding: 0; border: 0; }
+#other-device { display: grid; gap: 8px; justify-items: start; }
+#theirs { width: 100%; margin: 0; }
+.code-to-scan { display: grid; gap: 8px; justify-items: center; margin-bottom: 12px; }
+.code-to-scan svg { width: 200px; background: #fff; }
+.scanner { margin: auto auto 32px; }
+/* The camera's picture is behind the page. */
+html.scanning, html.scanning body { background: transparent; }
+html.scanning body * { visibility: hidden; }
+html.scanning .scanner, html.scanning .scanner * { visibility: visible; }
+html.scanning dialog::backdrop { background: transparent; }
+.there { flex: 1; padding: 6px 0; }
 #nearby-code { font: 600 24px/1.3 ui-monospace, "DejaVu Sans Mono", monospace; user-select: text; -webkit-user-select: text; }
-.nearby-steps { display: grid; gap: 6px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.nearby-steps [data-step="done"] { font-weight: 700; color: var(--accent); }
-.nearby-steps [data-step="trouble"] { color: var(--warn); }
