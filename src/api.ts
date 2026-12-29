@@ -192,9 +192,20 @@ export interface Kept {
 export interface Home {
   projects: Kept[];
   can_share: boolean;
+  /** Whether a direct connection can be tried out. */
+  nearby: boolean;
   /** Backups that can be restored without choosing a file, on iPad. */
   backups: string[];
 }
+/** What happens while two devices try to connect directly. */
+export type Step =
+  | { step: "started" }
+  | { step: "found"; seconds: number }
+  | { step: "connected"; seconds: number; route: string }
+  | { step: "message"; text: string }
+  | { step: "speed"; round_trip_ms: number; megabytes_per_second: number }
+  | { step: "done" }
+  | { step: "trouble"; what: string; last: boolean };
 export interface HistoryEntry {
   author: string;
   message: string;
@@ -293,5 +304,8 @@ export const api = {
   forgetRejected: (id: string) => invoke<Snapshot>("forget_rejected", { id }),
   /** Until the project is closed. `renew` makes a new key. */
   allowAssistant: (renew: boolean) => invoke<Access>("allow_assistant", { renew }),
+  /** Without a code, this device shows one. Returns the code. */
+  tryNearby: (code: string | null) => invoke<string>("try_nearby", { code }),
+  stopNearby: () => invoke<void>("stop_nearby"),
   stopAssistant: () => invoke<void>("stop_assistant"),
 };

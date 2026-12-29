@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, nearby-trial]
   pull_request:
 
 permissions:
@@ -39,6 +39,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: cargo test -p relecta-core -- --include-ignored
+      - name: Two find each other and connect
+        run: cargo test -p relecta-nearby -- --nocapture
       - run: npm run tauri build -- --debug --bundles app
       - name: The app starts and stays open
         run: |
@@ -65,6 +67,10 @@ jobs:
         env:
           CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER: xcrun simctl spawn booted
         run: cargo test -p relecta-core --target aarch64-apple-ios-sim -- --include-ignored
+      - name: Two find each other and connect
+        env:
+          CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER: xcrun simctl spawn booted
+        run: cargo test -p relecta-nearby --target aarch64-apple-ios-sim -- --nocapture
       - run: npm run tauri ios init -- --ci
       - run: npm run tauri ios build -- --debug --target aarch64-sim --ci
       - name: The app starts and stays open
@@ -72,6 +78,7 @@ jobs:
           app=$(find src-tauri/gen/apple/build -name "*.app" -type d | head -1)
           # Without this, people can't get at their backups.
           plutil -extract UIFileSharingEnabled raw "$app/Info.plist" | grep true
+          plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep relecta-trial
           xcrun simctl install "$IPAD" "$app"
           xcrun simctl launch "$IPAD" org.relecta.relecta
           sleep 20

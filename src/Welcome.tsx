@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
+import { Nearby } from "./Nearby";
 import { Dialog, PathField } from "./ui";
 
 /** Where earlier versions of Relecta remembered projects. They stay as they are. */
@@ -34,6 +35,7 @@ export function Welcome(props: {
   const [folder, setFolder] = useState("");
   const [backup, setBackup] = useState("");
   const [busy, setBusy] = useState(false);
+  const [nearby, setNearby] = useState(false);
 
   const go = async (work: () => Promise<Snapshot>) => {
     setBusy(true);
@@ -83,6 +85,12 @@ export function Welcome(props: {
           )}
         </ul>
       )}
+      {mode === "open" && home.nearby && (
+        <p>
+          <button id="nearby" onClick={() => setNearby(true)}>Try a direct connection…</button>
+        </p>
+      )}
+      {nearby && <Nearby onClose={() => setNearby(false)} />}
       {mode === "open" && old.length > 0 && (
         <section id="old-projects">
           <h2>From an earlier version</h2>

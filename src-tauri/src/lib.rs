@@ -2,6 +2,7 @@
 
 #[cfg(desktop)]
 mod assistant;
+mod nearby;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -118,6 +119,8 @@ struct Kept {
 struct Home {
     projects: Vec<Kept>,
     can_share: bool,
+    /// Whether a direct connection can be tried out.
+    nearby: bool,
     /// Names of backups that can be restored without choosing a file.
     backups: Vec<String>,
 }
@@ -161,7 +164,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
         }
         backups.sort();
     }
-    Ok(Home { projects, can_share: can_share(), backups })
+    Ok(Home { projects, can_share: can_share(), nearby: relecta_nearby::available(), backups })
 }
 
 /// Delete Relecta's own copy of a project. Never one from an earlier version.
@@ -590,6 +593,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(stay())
         .manage(Mutex::new(App::default()))
+        .manage(nearby::Trial::default())
         .invoke_handler(tauri::generate_handler![
             home,
             remove_project,
@@ -643,6 +647,8 @@ pub fn run() {
             reject_code,
             forget_rejected,
             snapshot,
+            nearby::try_nearby,
+            nearby::stop_nearby,
             #[cfg(desktop)]
             assistant::allow_assistant,
             #[cfg(desktop)]
