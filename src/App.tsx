@@ -12,8 +12,7 @@ import { InterpretationView, NewInterpretation } from "./InterpretationView";
 import type { Target } from "./links";
 import { DropZone, useFileDrag } from "./DropZone";
 import { ExportDialog } from "./ExportDialog";
-import { Foldered, NewFolder } from "./Folders";
-import { FieldNotes, Interpretations } from "./Lists";
+import { Interpretations, Sources } from "./Lists";
 import { describe, lastSynced, SyncedDialog, useNearby } from "./Nearby";
 import { NoteView } from "./NoteView";
 import { Reader } from "./Reader";
@@ -415,35 +414,16 @@ export function App() {
           onOpenCode={(id) => go({ kind: "code", id })}
         >
           <SourceMenu snap={snap} run={run} onSnap={setSnap}>
-            <section>
-              <div className="section-head">
-                <h2>Sources</h2>
-                <NewFolder snap={snap} run={run} onSnap={setSnap} holds="sources" />
-              </div>
-              <DropZone onFiles={addFiles} />
-              <Foldered snap={snap} run={run} onSnap={setSnap} holds="sources" held items={snap.sources.filter((s) => !s.note)}>
-                {(s) => (
-                  <button
-                    data-source={s.id}
-                    title={s.title}
-                    aria-current={source && source.id === s.id ? "true" : undefined}
-                    onClick={() => openSource(s.id)}
-                  >
-                    <span className="label">{s.title}</span>
-                    <span className="tally">{codings.filter((c) => c.source === s.id).length}</span>
-                  </button>
-                )}
-              </Foldered>
-              {snap.sources.every((s) => s.note) && (
-                <p className="hint">PDFs need text that can be selected. Take out names first.</p>
-              )}
-            </section>
-            <FieldNotes
+            <Sources
               snap={snap}
+              codings={codings}
               current={(note && note.id) || (source && source.id) || null}
-              onAdd={addNote}
+              run={run}
+              onSnap={setSnap}
+              onFiles={addFiles}
+              onAddNote={addNote}
               onOpenDraft={(id) => go({ kind: "note", id })}
-              onOpenSource={(id) => openSource(id)}
+              onOpen={(id) => openSource(id)}
             />
           </SourceMenu>
           <Interpretations

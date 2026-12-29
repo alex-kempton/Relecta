@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Run } from "./App";
 import { api, type Folder, type Holds, type Snapshot } from "./api";
 import { Dialog } from "./ui";
@@ -32,6 +32,8 @@ export function Foldered<T extends Item>(props: Common & {
   items: T[];
   /** Holding a finger on something shows a menu, instead of dragging it. */
   held?: boolean;
+  /** Something else that can be dropped on what is in a folder, so that holding it there opens the folder. */
+  opensFor?: string;
   children: (item: T) => ReactNode;
 }) {
   const { snap, holds, run, onSnap, items } = props;
@@ -39,6 +41,12 @@ export function Foldered<T extends Item>(props: Common & {
   const [editing, setEditing] = useState<Folder | null>(null);
   /** The folder something is held over; empty for outside any folder. */
   const [over, setOver] = useState<string | null>(null);
+  const opening = useRef<{ id: string; timer: ReturnType<typeof setTimeout> }>(null);
+  const stopOpening = () => {
+    if (opening.current) clearTimeout(opening.current.timer);
+    opening.current = null;
+  };
+  useEffect(() => stopOpening, []);
   const kind = `application/x-relecta-${holds}`;
   const folders = foldersFor(snap, holds);
 
@@ -49,6 +57,11 @@ export function Foldered<T extends Item>(props: Common & {
   };
   const target = (folder: string | null) => ({
     onDragOver: (e: DragEvent) => {
+      const opens = folder && closed.includes(folder) && props.opensFor && e.dataTransfer.types.includes(props.opensFor);
+      if (opens && opening.current?.id !== folder) {
+        stopOpening();
+        opening.current = { id: folder, timer: setTimeout(() => toggle(folder), 600) };
+      }
       if (!e.dataTransfer.types.includes(kind)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -56,9 +69,12 @@ export function Foldered<T extends Item>(props: Common & {
       setOver(folder ?? "");
     },
     onDragLeave: (e: DragEvent) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      setOver(null);
+      if (opening.current?.id === folder) stopOpening();
     },
     onDrop: async (e: DragEvent) => {
+      stopOpening();
       const id = e.dataTransfer.getData(kind);
       if (!id) return;
       e.preventDefault();

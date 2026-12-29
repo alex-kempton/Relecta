@@ -6,6 +6,7 @@ import { DecisionCard, KeptCard } from "./Decisions";
 import { FolderChoice } from "./Folders";
 import { mentionedIn, placeName } from "./links";
 import { MentionedIn } from "./MentionedIn";
+import { PASSAGE, type Passage } from "./passages";
 import { forgetAbout, recall, remember } from "./typed";
 
 interface Unsaved {
@@ -170,9 +171,21 @@ export function CodeView(props: {
         {codings.length} {codings.length === 1 ? "passage" : "passages"}
         {below.size > 1 && ", including codes underneath"}
       </h2>
+      {codings.length > 0 && snap.interpretations.length > 0 && (
+        <p className="hint">Drag a passage onto an interpretation in the list to add it there.</p>
+      )}
       <ul className="passages">
         {codings.map((c) => (
-          <li key={c.id} style={{ borderColor: snap.codes.find((x) => x.id === c.code)?.colour }}>
+          <li
+            key={c.id}
+            style={{ borderColor: snap.codes.find((x) => x.id === c.code)?.colour }}
+            draggable={snap.interpretations.length > 0}
+            onDragStart={(e) => {
+              const { source, start, end, quote } = c;
+              e.dataTransfer.setData(PASSAGE, JSON.stringify({ source, start, end, quote } satisfies Passage));
+              e.dataTransfer.effectAllowed = "copy";
+            }}
+          >
             <button onClick={() => props.onOpen(c.source, c.start)}>
               <q>{c.quote}</q>
               <small>

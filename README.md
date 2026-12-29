@@ -4,13 +4,14 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. It w
 
 - **Add PDFs** by dropping them on the window or choosing them, one or many
   at once. Read and code right on their pages. Colleagues get exactly the same file.
-- **Write field notes** in Relecta. A draft stays on your computer. When you finish it, it
+- **Write field notes** in Relecta, with + next to *Sources*. A draft stays on your computer. When you finish it, it
   becomes a PDF that you can code and link like any other source.
 - **Write interpretations**, with their passages or the source beside you. They can say what
   something means to the people you study, or what you think is going on.
 - **Keep them close to the text.** Select a passage and add it to an interpretation, with a comment if
   you like. Passages lead back to their place. Type `[[` to link to anything in the project.
-- **Code** passages with quick labels, and see everything gathered under one.
+- **Code** passages with quick labels, and see everything gathered under one. From there you can drag a
+  passage onto an interpretation in the list.
 - **Keep order with folders** for sources, codes and interpretations. Drag things into them, or
   choose a folder: for a source by right-clicking it in the list or holding a finger on it, for the
   others on their page. Everyone in the project has the same folders.

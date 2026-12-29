@@ -106,6 +106,11 @@ nav [data-source] { -webkit-touch-callout: none; -webkit-user-select: none; user
 nav section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .section-head { display: flex; gap: 6px; align-items: center; min-height: 32px; }
 .section-head h2 { flex: 1; }
+.section-head .menu > button { font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; }
+.zone { display: grid; }
+.drafts small { display: block; font-style: italic; }
+nav li button.receiving { background: #d5e2dd; outline: 2px solid #3f8f83; }
+.tag.added { color: var(--accent); }
 
 /* Searching */
 #results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -440,7 +445,7 @@ button.danger { background: var(--warn); border-color: var(--warn); color: #fff;
 @media (pointer: coarse) {
   button, .file-button, .picker li { min-height: 44px; }
   .file-button { display: flex; align-items: center; justify-content: center; }
-  .plus { min-width: 44px; }
+  .plus, .section-head .menu > button { min-width: 44px; }
   input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"]), select, textarea { min-height: 44px; font-size: 16px; }
   input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
 }

@@ -220,6 +220,33 @@ class Person {
       kind, css,
     );
   }
+  async writeNote() {
+    await this.open("#add-source-menu");
+    await this.click(".menu-items button", "Write a field note");
+  }
+  /**
+   * Drag something of the project onto something else, by way of a closed folder that has to open.
+   * Not with the driver's own mouse, which can't drag things.
+   */
+  async dragOnto(from, words, folder, to) {
+    const send = (kind, id) =>
+      this.run(
+        `if (arguments[0] === "dragstart") window.dragged = new DataTransfer();
+         const rect = arguments[1].getBoundingClientRect();
+         arguments[1].dispatchEvent(new DragEvent(arguments[0], {
+           bubbles: true, cancelable: true, dataTransfer: window.dragged, clientX: rect.left + 5, clientY: rect.top + 5 }));`,
+        kind, { [ELEMENT]: id },
+      );
+    await send("dragstart", await this.find(from, words));
+    await this.click(folder);
+    await this.find(`${folder}[aria-expanded=false]`);
+    await send("dragover", await this.find(folder));
+    const target = await this.find(".interpretations button", to);
+    await send("dragover", target);
+    await this.find(".receiving", to);
+    await this.shot("28-dragging");
+    await send("drop", target);
+  }
   /** Right-click something in the list. Not with the driver's own mouse, because after that it types no capitals. */
   async rightClick(css, text) {
     await this.steady(async () =>
@@ -820,6 +847,14 @@ try {
   await ana.shot("28-source-menu");
   await ana.choose("#source-folder", "Round one");
   await ana.find(".sources .folder li", "Interview 1");
+  // A passage of a code can be dragged into an interpretation.
+  await ana.open(".codes button", "Trust");
+  const [dragged] = (await ana.text(".passages li q")).split("\n");
+  await ana.dragOnto(".code-view .passages li", dragged, ".interpretations .folder-name", "one person who listens");
+  await ana.find(".added", "passage added");
+  await ana.find(".code-view");
+  await ana.click(".interpretations button", "one person who listens");
+  await ana.find(".interpretation .passages li", dragged);
   await ana.share();
   await carry(ana, ben);
   // Ben has the folder with both.
@@ -829,7 +864,7 @@ try {
   await ben.shot("29-folder-narrow");
 
   // Ben writes a field note. Until it is finished, nobody else gets any of it.
-  await ben.open("[aria-label='Write a field note']");
+  await ben.writeNote();
   await ben.find("#finish-note:disabled");
   assert.match(await ben.run("return document.querySelector('#note-date').value"), /^20\d\d-\d\d-\d\d$/);
   await ben.type("#note-title", "The waiting room");
@@ -847,7 +882,7 @@ try {
   await carry(ben, ana);
   assert(!inFolder(ana).includes("waiting room") && !inFolder(ana).includes("intruder"));
   // Finished, it is a source like any other.
-  await ben.open(".field-notes button", "The waiting room");
+  await ben.open(".drafts button", "Draft, only on this device");
   await ben.click("#finish-note:not(:disabled)");
   await ben.shot("31-finish");
   await ben.click("#finish-now");
@@ -869,7 +904,7 @@ try {
   // Now that it is shared, it stays as it is.
   await ben.find(".about:not(:has(#reopen))");
   await carry(ben, ana);
-  await ana.open(".field-notes button", "The waiting room");
+  await ana.open(".sources button:has(.tag)", "The waiting room");
   await ana.select("Nobody looks up when a name is called.");
   await ana.click(".interpret-this");
   await ana.type("#interpret", "People have stopped expecting to be next.");
@@ -1082,7 +1117,7 @@ try {
   assert(!(await cy.run("return Boolean(document.querySelector('#assistant'))")));
   await cy.click("#project-menu");
   // Field notes too.
-  await cy.open("[aria-label='Write a field note']");
+  await cy.writeNote();
   await cy.type("#note-title", "First visit");
   await cy.type("#note-text", "Quiet.");
   await cy.click("#finish-note:not(:disabled)");

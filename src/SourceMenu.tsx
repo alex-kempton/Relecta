@@ -97,19 +97,17 @@ export function SourceMenu(props: { snap: Snapshot; run: Run; onSnap: (snap: Sna
           tabIndex={-1}
           style={{ left: Math.min(menu.x, window.innerWidth - 270), top: Math.min(menu.y, window.innerHeight - 130) }}
         >
-          {!source.note && (
-            <FolderChoice
-              id="source-folder"
-              item={source}
-              holds="sources"
-              snap={snap}
-              run={run}
-              onSnap={(next) => {
-                props.onSnap(next);
-                setMenu(null);
-              }}
-            />
-          )}
+          <FolderChoice
+            id="source-folder"
+            item={source}
+            holds="sources"
+            snap={snap}
+            run={run}
+            onSnap={(next) => {
+              props.onSnap(next);
+              setMenu(null);
+            }}
+          />
           {snap.unsent.includes(source.id) ? (
             <button
               id="delete-source"
