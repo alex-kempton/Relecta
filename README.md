@@ -138,7 +138,12 @@ near each other, without the internet or a cloud.
 - Private interpretations and unfinished field notes don't come along.
 - What you delete before it was ever shared disappears from both.
 
-## Run it
+## Download
+
+For Mac and Linux, get it from [Releases](../../releases), which also says how to open it the first time. It has not been
+verified by Apple, so macOS warns about it. For iPad, build it yourself as described below.
+
+## Run it from the code
 
 Relecta runs on Linux, Mac and iPad from the same code. You need
 [Node](https://nodejs.org) 22.13+ and Rust from [rustup](https://rustup.rs).
@@ -198,6 +203,10 @@ xvfb-run -s "-screen 0 1400x1200x24" npm run e2e
 ```
 
 Every change to `main` is built and tested on Linux, Mac and an iPad simulator.
+
+To release a version, change it in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, run `npm install`
+and `cargo check`, and push. Once all builds have passed, push a tag such as `v0.0.1`. GitHub then builds the downloads
+and puts them on the Releases page.
 
 Claude Code reviews its work for security, privacy and quality before it pushes, as described in
 `.claude/skills/review-before-push`. `CLAUDE.md` says how to switch on the lock for that.

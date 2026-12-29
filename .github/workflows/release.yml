@@ -1,0 +1,87 @@
+name: Release
+
+# Pushing a tag such as v0.0.1 builds the app and offers it on the Releases page. The version
+# in the app has to be the same.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # The oldest there is, because the app doesn't run on systems older than this.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb
+      - run: npm ci
+      - run: npm run tauri build -- --bundles deb,appimage
+      - run: |
+          mkdir downloads
+          cp target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage downloads/
+          ls -l downloads
+      - name: Both start and stay open
+        run: |
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          stays() { status=0; timeout 20 xvfb-run -a "$@" || status=$?; test $status = 124; }
+          chmod +x downloads/*.AppImage
+          stays downloads/*.AppImage --appimage-extract-and-run
+          sudo apt-get install -y ./downloads/*.deb
+          stays relecta
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: downloads, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm run tauri build -- --target universal-apple-darwin --bundles dmg
+      - run: |
+          mkdir downloads
+          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg downloads/
+          ls -l downloads
+      - name: It is whole, for both kinds of Mac, starts and stays open
+        run: |
+          hdiutil attach downloads/*.dmg -mountpoint /tmp/relecta -nobrowse
+          cp -R /tmp/relecta/Relecta.app /tmp/
+          hdiutil detach /tmp/relecta
+          codesign --verify --deep --strict --verbose=2 /tmp/Relecta.app
+          lipo /tmp/Relecta.app/Contents/MacOS/relecta -verify_arch arm64 x86_64
+          /tmp/Relecta.app/Contents/MacOS/relecta &
+          sleep 15
+          kill -0 $!
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: downloads, if-no-files-found: error }
+
+  publish:
+    # Only once everything above worked, so that there is never half a release.
+    needs: [linux, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: downloads, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd downloads && sha256sum * | tee ../SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+            --title "Relecta ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md \
+            downloads/* SHA256SUMS.txt
