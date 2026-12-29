@@ -5,6 +5,8 @@ reviewed=$(git rev-parse --git-path relecta-reviewed)
 while read -r _ commit _ _; do
   # All zeros: something is deleted.
   case $commit in *[!0]*) ;; *) continue ;; esac
+  # Already on GitHub's main, for example when a version gets its tag: nothing new goes out.
+  git merge-base --is-ancestor "$commit" refs/remotes/origin/main 2>/dev/null && continue
   if ! grep -qxF "$commit" "$reviewed" 2>/dev/null; then
     echo "Not pushed: $commit hasn't been reviewed." >&2
     echo "Follow .claude/skills/review-before-push/SKILL.md first." >&2
