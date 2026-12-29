@@ -1,3 +1,4 @@
+import { useState } from "react";
 import terms from "../ADDITIONAL-TERMS.md?raw";
 import licence from "../LICENSE?raw";
 import { version } from "../package.json";
@@ -5,6 +6,15 @@ import { Dialog } from "./ui";
 
 /** The legal notices that the licence asks for. */
 export function About(props: { onClose: () => void }) {
+  /** By others. A long list, so only loaded when someone looks. */
+  const [notices, setNotices] = useState("");
+  const load = async () => {
+    try {
+      setNotices(await (await fetch("/notices.txt")).text());
+    } catch {
+      setNotices("The list couldn’t be loaded.");
+    }
+  };
   return (
     <Dialog title={`Relecta ${version}`} onClose={props.onClose}>
       <p>For interpreting qualitative texts together.</p>
@@ -24,6 +34,10 @@ export function About(props: { onClose: () => void }) {
       <details id="licence">
         <summary>GNU General Public License, version 3</summary>
         <pre>{licence}</pre>
+      </details>
+      <details id="notices" onToggle={(e) => e.currentTarget.open && !notices && void load()}>
+        <summary>Libraries and fonts by others</summary>
+        <pre>{notices || "Loading…"}</pre>
       </details>
       <div className="actions">
         <button className="primary" id="about-close" onClick={props.onClose}>

@@ -410,6 +410,10 @@ try {
   await ana.click("#licence summary");
   await ana.find("#licence pre", "Disclaimer of Warranty");
   await ana.shot("1-about");
+  await ana.click("#licence summary");
+  await ana.click("#notices summary");
+  await ana.find("#notices pre", "react-dom");
+  await ana.shot("1-notices");
   await ana.click("#about-close");
   await ana.click("[role=tab]", "New project");
   await ana.field("Project name", "Patient experience");

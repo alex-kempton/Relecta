@@ -230,4 +230,4 @@ of it allows.
 - **Contributions aren't accepted.** Please don't open pull requests.
 
 The fonts in `crates/core/fonts` have
-their own free licences, which are beside them.
+their own free licences, which are beside them. The app shows the notices of everything by others under *About Relecta*.

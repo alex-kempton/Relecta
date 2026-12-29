@@ -2,4 +2,5 @@ node_modules/
 dist/
 target/
 public/pdfjs/
+public/notices.txt
 src-tauri/gen/

@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "assets": "node scripts/pdfjs-assets.mjs",
-    "predev": "npm run assets",
+    "notices": "node scripts/notices.mjs",
+    "predev": "npm run assets && npm run notices",
     "dev": "vite",
-    "prebuild": "npm run assets",
+    "prebuild": "npm run assets && npm run notices",
     "build": "tsc --noEmit && vite build",
     "pretest": "npm run assets",
     "test": "vitest run",
