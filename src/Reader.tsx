@@ -213,11 +213,9 @@ export function Reader(props: {
           const mark = document.createElement("mark");
           mark.className = names.join(" ");
           if (lines.length) mark.style.background = `color-mix(in srgb, ${lines[0]} 24%, transparent)`;
-          mark.style.boxShadow = [
-            ...lines.map((c, i) => `inset 0 -${(i + 1) * 2}px ${c}`),
-            // Along the top, because codes are along the bottom.
-            ...(names.includes("bears") ? ["inset 0 2px #37443f"] : []),
-          ].join(", ");
+          // What is in an interpretation has a dark line, with those of its codes above it.
+          const under = names.includes("bears") ? ["#37443f", ...lines] : lines;
+          mark.style.boxShadow = under.map((c, i) => `inset 0 -${(i + 1) * 2}px ${c}`).join(", ");
           if (names.includes("suggested")) mark.title = "Suggested by an AI";
           if (first && focused?.start === at && focus) mark.dataset.focus = String(focus.start);
           if (here.length) {
