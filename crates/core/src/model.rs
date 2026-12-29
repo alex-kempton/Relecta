@@ -215,12 +215,20 @@ pub struct Snapshot {
     pub unshared: usize,
     /// About the shared folder: what is missing, damaged or unexpected.
     pub messages: Vec<String>,
+    /// How recent colleagues' work is, to notice when syncing has stopped.
+    pub latest: Vec<Latest>,
     /// Some of one's own files are gone from the shared folder, or damaged.
     pub can_share_again: bool,
     /// Equal for everyone who has exactly the same shared project.
     pub fingerprint: String,
     /// When this was last the same on one's other device, if it ever was.
     pub nearby: Option<crate::nearby::Synced>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Latest {
+    pub name: String,
+    pub at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

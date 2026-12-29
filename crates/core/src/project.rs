@@ -13,7 +13,7 @@ use time::{Duration, OffsetDateTime};
 
 use crate::change::*;
 use crate::error::{msg, Error, Result};
-use crate::folder::{self, Found, Header, Search};
+use crate::folder::{self, Found, FoundPdfs, Header, PdfSearch, Search, ShareFile, TriedFiles};
 use crate::freeze::{join_pages, plain};
 use crate::history::history;
 use crate::id::{random_name, Id};
@@ -51,6 +51,8 @@ pub struct Project {
     pub(crate) stamped: RefCell<Option<(u64, Stamp)>>,
     /// The latest look at the shared folder.
     seen: Seen,
+    /// Files in it that needn't be read again.
+    tried: TriedFiles,
 }
 
 pub(crate) struct Made {
@@ -67,6 +69,8 @@ struct Seen {
     incomplete: Vec<String>,
     newer: Vec<String>,
     gone: Vec<String>,
+    online: Vec<String>,
+    unread: Vec<String>,
     unexpected: Vec<String>,
 }
 
@@ -207,6 +211,7 @@ impl Project {
             taken_edits: HashMap::new(),
             stamped: RefCell::new(None),
             seen: Seen::default(),
+            tried: TriedFiles::new(),
             store,
         };
         project.reload()?;
@@ -286,6 +291,7 @@ impl Project {
             folder: self.store.get("folder")?,
             unshared: self.store.unshared()?,
             messages: self.messages()?,
+            latest: self.latest_from_others(),
             revision: REVISION.fetch_add(1, Ordering::Relaxed),
             can_share_again: !self.lost_files()?.is_empty(),
             fingerprint: self.fingerprint.clone(),
@@ -1168,13 +1174,26 @@ impl Project {
 
     // ---- the shared folder ---------------------------------------------------------------------
 
+    /// When each colleague made the newest change that has arrived here.
+    fn latest_from_others(&self) -> Vec<Latest> {
+        let mut times: HashMap<Id, &str> = HashMap::new();
+        for (id, change) in self.known.usable() {
+            let time = times.entry(change.by.unwrap_or(id)).or_default();
+            *time = change.at.as_str().max(time);
+        }
+        let others = self.state.coders.iter().filter(|c| Some(c.id) != self.me);
+        others.filter_map(|c| Some(Latest { name: c.name.clone(), at: times.get(&c.id)?.to_string() })).collect()
+    }
+
     /// Choose where this project is shared: an empty folder, or one it is in already.
     pub fn connect(&mut self, folder: &str) -> Result<()> {
         let folder = Path::new(folder.trim());
-        if let Some(other) = folder::inspect(folder)? {
+        let mut at_hand = HashMap::new();
+        if let Some((other, shares)) = folder::inspect(folder)? {
             if other != self.id()? {
                 return msg("That folder holds a different Relecta project.");
             }
+            at_hand = shares;
         }
         if folder.canonicalize()?.starts_with(self.root.canonicalize()?) {
             return msg("That is where Relecta keeps its own files. Choose another folder.");
@@ -1188,13 +1207,23 @@ impl Project {
             Ok(())
         })?;
         self.seen = Seen::default();
-        self.receive().map(drop)
+        self.tried.clear();
+        // The PDFs can follow while the user goes on.
+        self.first_look(at_hand)
+    }
+
+    /// Look at a folder of which the share files were just read.
+    fn first_look(&mut self, at_hand: HashMap<String, ShareFile>) -> Result<()> {
+        if let Some(search) = self.search()? {
+            self.take_in(Search { at_hand, ..search }.run())?;
+        }
+        Ok(())
     }
 
     /// Copy a shared project onto this computer. `root` must not exist yet.
     pub fn join(folder: &str, root: &Path) -> Result<Self> {
         let folder = folder.trim();
-        let Some(id) = folder::inspect(Path::new(folder))? else {
+        let Some((id, at_hand)) = folder::inspect(Path::new(folder))? else {
             return msg("There is no Relecta project in that folder. If it was just shared with you, it may still be arriving.");
         };
         if root.exists() {
@@ -1208,10 +1237,11 @@ impl Project {
             store.set("next", "1")?;
             let mut project = Self::load(store)?;
             // The PDFs can follow while the user is already looking around.
-            if let Some(search) = project.search()? {
-                project.take_in(search.run())?;
-            }
+            project.first_look(at_hand)?;
             if project.known.get(id).is_none() {
+                if !project.seen.online.is_empty() {
+                    return msg(format!("Some of the project's files are only online. {}", folder::ONLY_ONLINE));
+                }
                 return msg("The project hasn't finished arriving on this computer. Try again in a while.");
             }
             Ok(project)
@@ -1232,17 +1262,47 @@ impl Project {
             used: self.store.used_files()?.into_iter().map(|f| (f.name.clone(), f)).collect(),
             texts: self.store.text_ids()?.into_iter().collect(),
             wanted: self.known.wanted_texts(),
-            wanted_pdfs: self.known.pdfs().difference(&self.store.pdf_ids()?).copied().collect(),
+            wanted_pdfs: self.wanted_pdfs()?,
+            tried: self.tried.clone(),
+            at_hand: HashMap::new(),
+        }))
+    }
+
+    fn wanted_pdfs(&self) -> Result<HashSet<Id>> {
+        Ok(self.known.pdfs().difference(&self.store.pdf_ids()?).copied().collect())
+    }
+
+    /// The same for PDFs that are still missing here.
+    pub fn pdf_search(&self) -> Result<Option<PdfSearch>> {
+        let Some(folder) = self.store.get("folder")? else { return Ok(None) };
+        Ok(Some(PdfSearch {
+            folder: folder.into(),
+            wanted: self.wanted_pdfs()?,
+            tried: self.tried.clone(),
             pdf_dir: self.store.pdf_dir(),
         }))
+    }
+
+    /// Note what a search for PDFs did. Returns whether any arrived.
+    pub fn take_in_pdfs(&mut self, found: FoundPdfs) -> Result<bool> {
+        if self.store.get("folder")?.map(PathBuf::from) != Some(found.folder) {
+            return Ok(false);
+        }
+        self.tried.extend(found.tried);
+        Ok(found.count > 0)
     }
 
     /// Look at the shared folder now. Returns whether anything changed.
     pub fn receive(&mut self) -> Result<bool> {
         let mut changed = false;
-        // PDFs are only fetched once there is nothing else.
         while let Some(search) = self.search()? {
             if !self.take_in(search.run())? {
+                break;
+            }
+            changed = true;
+        }
+        while let Some(search) = self.pdf_search()? {
+            if !self.take_in_pdfs(search.run())? {
                 break;
             }
             changed = true;
@@ -1262,9 +1322,12 @@ impl Project {
             incomplete: found.incomplete,
             newer: found.newer,
             gone: found.gone,
+            online: found.online,
+            unread: found.unread,
             unexpected: found.unexpected,
         };
-        let changed = !files.is_empty() || !found.texts.is_empty() || found.pdfs > 0 || seen != self.seen;
+        self.tried.extend(found.tried);
+        let changed = !files.is_empty() || !found.texts.is_empty() || seen != self.seen;
         self.seen = seen;
         if files.is_empty() && found.texts.is_empty() {
             return Ok(changed);
@@ -1582,6 +1645,13 @@ impl Project {
         }
         for (who, files, _) in count(self.seen.incomplete.iter().map(owner).collect()) {
             out.push(format!("{files} from {who} hasn't arrived completely, or is damaged. Relecta keeps trying."));
+        }
+        for (who, files, n) in count(self.seen.online.iter().map(owner).collect()) {
+            let (verb, what) = if n == 1 { ("is", "it") } else { ("are", "them") };
+            out.push(format!("{files} from {who} {verb} only online, and Relecta can't download {what}. {}", folder::ONLY_ONLINE));
+        }
+        for (who, _, _) in count(self.seen.unread.iter().map(owner).collect()) {
+            out.push(format!("A folder from {who} can't be read on this computer. Relecta keeps trying."));
         }
         let held = self.known.held();
         if held > 0 {

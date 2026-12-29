@@ -434,6 +434,7 @@ try {
   await ana.find("#share-now:disabled");
   await ana.find("dialog .warning", "can't be undone");
   await ana.click("#allowed");
+  await ana.find("#folder-advice", "Always Keep on This Device");
   await ana.shot("4-share");
   await ana.click("#share-now:not(:disabled)");
   await ana.find("dialog h2", "Shared");
@@ -444,6 +445,8 @@ try {
   cpSync(folderOf(ana), folderOf(ben), { recursive: true });
   await ben.click("[role=tab]", "Join a shared project");
   await ben.type("#join-folder", folderOf(ben));
+  await ben.find("#folder-advice", "Add shortcut to My files");
+  await ben.shot("4-join");
   await ben.click("button.primary", "Join project");
   await ben.find("h1", "Patient experience");
   await ben.type("form input", "Ben");
@@ -493,6 +496,8 @@ try {
   await ben.click("#waiting-close");
   // His first time sharing, he has to agree too.
   await ben.click("#share");
+  await ben.find("#latest", "Latest from Ana:");
+  await ben.shot("4-latest");
   await ben.click("#allowed");
   await ben.click("#share-now:not(:disabled)");
   await ben.find("dialog h2", "Shared");

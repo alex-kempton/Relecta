@@ -102,6 +102,21 @@ or connects to an address (Streamable HTTP). Relecta shows the settings for both
 If you find a security problem, please report it privately through the
 repository's *Security* tab rather than in a public issue.
 
+## Setting up the shared folder
+
+Make an empty folder in OneDrive or Nextcloud, share it with your colleagues with permission to edit, and choose
+it in Relecta when you first press Share. Colleagues choose the same folder under *Join a shared project*.
+
+- **The folder has to be on each computer**, not only on the website. For a folder shared with you in OneDrive, select it on
+  the website under *Shared* and choose
+  [*Add shortcut to My files*](https://support.microsoft.com/en-US/onedrive/add-shortcuts-to-shared-folders-in-onedrive).
+- **Keep its files on the computer.** With OneDrive on a Mac, right-click the folder in Finder and choose
+  [*Always Keep on This Device*](https://support.microsoft.com/en-us/onedrive/save-disk-space-with-onedrive-files-on-demand-for-mac).
+  With virtual files in Nextcloud, make the folder always available locally. On Linux Relecta can't read them otherwise.
+- **To see whether syncing still works**, look in the Share window: it shows how recent each colleague's latest work is.
+
+Relecta has not been tested with the real OneDrive and Nextcloud yet, only with ordinary folders.
+
 ## On your computer and your iPad
 
 Connect the two once, on Relecta's start page: the computer shows a code, and you scan or type it on the iPad.

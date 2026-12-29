@@ -40,6 +40,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"]), sel
 .row { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }
 .hint { color: var(--muted); }
+#folder-advice { list-style: disc; padding-left: 18px; font-size: 13px; line-height: 1.4; }
 .error { color: var(--warn); }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .field { display: grid; gap: 4px; }

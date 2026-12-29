@@ -25,7 +25,7 @@ mod text;
 pub use assistant::{tools, Tool, ABOUT};
 pub use change::{Bearing, Field, Heads, Holds, Observed, FORMAT};
 pub use error::{Error, Result};
-pub use folder::{Found, Search};
+pub use folder::{Found, FoundPdfs, PdfSearch, Search};
 pub use freeze::normalise;
 pub use id::{random_name, Id};
 pub use model::*;

@@ -3,6 +3,7 @@
 mod common;
 
 use std::fs;
+use std::path::Path;
 
 use common::*;
 use relecta_core::*;
@@ -1399,4 +1400,171 @@ fn fifty_thousand_changes() {
     let root = t.dir.path().join("Ben");
     drop(t.ben.project);
     time("open", &mut || drop(Project::open(&root).unwrap()));
+}
+
+/// Long enough ago to tell whether a file changed since.
+fn settle_down(folder: &Path, name: &str) {
+    let file = fs::File::options().write(true).open(folder.join(name)).unwrap();
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
+}
+
+/// What Nextcloud on Linux leaves of files that are only online.
+fn only_online(folder: &Path, end: &str) -> Vec<String> {
+    let names: Vec<String> = list(folder).into_keys().filter(|n| n.ends_with(end)).collect();
+    for name in &names {
+        fs::remove_file(folder.join(name)).unwrap();
+        put(folder, &format!("{name}.nextcloud"), b" ");
+    }
+    names
+}
+
+fn copy_only(from: &Path, to: &Path, end: &str) {
+    for (name, bytes) in list(from).into_iter().filter(|(name, _)| name.ends_with(end)) {
+        put(to, &name, &bytes);
+    }
+}
+
+#[test]
+fn files_that_are_only_online_are_named_and_not_opened() {
+    let mut t = team();
+    let c = t.ana.project.add_code("Trust", RED, None).unwrap();
+    t.ana.share();
+    t.deliver();
+    let all = list(&t.ben.folder);
+    let names = only_online(&t.ben.folder, "");
+    t.ben.receive();
+    // What was used already isn't needed any more.
+    let said = messages(&t.ben);
+    assert!(said.contains("A file from Ana is only online"), "{said}");
+    assert!(said.contains("always available locally"));
+    assert!(!said.contains("no longer") && !said.contains("completely"), "{said}");
+    let error = Project::join(t.ben.folder.to_str().unwrap(), &t.dir.path().join("x")).err().unwrap();
+    assert!(error.to_string().contains("only online"), "{error}");
+    for name in names {
+        fs::remove_file(t.ben.folder.join(format!("{name}.nextcloud"))).unwrap();
+        put(&t.ben.folder, &name, &all[&name]);
+    }
+    t.ben.receive();
+    assert_eq!(t.ben.code(c).name, "Trust");
+    assert_eq!(messages(&t.ben), "");
+}
+
+#[test]
+fn a_text_or_pdf_that_is_only_online_is_named() {
+    let mut t = team();
+    t.ana.project.add_source(page("Interview 2", "Another voice."), b"%PDF-1.4 second").unwrap();
+    t.ana.share();
+    t.deliver();
+    let texts = only_online(&t.ben.folder, ".txt");
+    only_online(&t.ben.folder, ".pdf");
+    t.ben.receive();
+    assert!(messages(&t.ben).contains("A file from Ana is only online"));
+    // Which PDF is needed is only known once the source can be used.
+    for name in texts {
+        fs::remove_file(t.ben.folder.join(format!("{name}.nextcloud"))).unwrap();
+    }
+    copy_only(&t.ana.folder, &t.ben.folder, ".txt");
+    t.ben.receive();
+    assert_eq!(t.ben.state().sources.len(), 2);
+    t.ben.receive();
+    assert!(messages(&t.ben).contains("A file from Ana is only online"));
+    assert_eq!(t.ben.snap().without_pdf.len(), 1);
+}
+
+#[test]
+fn work_and_pdfs_are_fetched_apart() {
+    let mut t = team();
+    let s = t.ana.project.add_source(page("Interview 2", "Another voice."), b"%PDF-1.4 second").unwrap();
+    t.ana.share();
+    t.deliver();
+    // A look for PDFs that takes long.
+    let work = t.ben.project.search().unwrap().unwrap().run();
+    assert!(t.ben.project.take_in(work).unwrap());
+    let slow = t.ben.project.pdf_search().unwrap().unwrap();
+    let c = t.ana.project.add_code("Voice", RED, None).unwrap();
+    t.ana.share();
+    t.deliver();
+    let work = t.ben.project.search().unwrap().unwrap().run();
+    assert!(t.ben.project.take_in(work).unwrap());
+    assert_eq!(t.ben.code(c).name, "Voice");
+    assert_eq!(t.ben.snap().without_pdf, [s]);
+    assert!(t.ben.project.take_in_pdfs(slow.run()).unwrap());
+    assert!(t.ben.snap().without_pdf.is_empty());
+    t.settle();
+}
+
+#[test]
+fn a_file_that_was_no_use_is_read_again_only_when_it_changes() {
+    let mut t = team();
+    t.ana.project.add_source(page("Interview 2", "Another voice."), b"%PDF-1.4 second").unwrap();
+    t.ana.share();
+    let before = t.ben.files();
+    t.deliver();
+    let new: Vec<String> = t.ben.files().into_iter().filter(|f| !before.contains(f)).collect();
+    assert_eq!(new.len(), 3);
+    for name in &new {
+        let right = fs::read(t.ben.folder.join(name)).unwrap();
+        let mut wrong = right.clone();
+        wrong[right.len() / 2] ^= 1;
+        put(&t.ben.folder, name, &wrong);
+        settle_down(&t.ben.folder, name);
+    }
+    t.ben.receive();
+    let late = "A file from Ana hasn't arrived completely";
+    assert!(messages(&t.ben).contains(late));
+    // With the same size and time it is taken for the same file, and still mentioned.
+    for name in &new {
+        let path = t.ben.folder.join(name);
+        let time = fs::metadata(&path).unwrap().modified().unwrap();
+        put(&t.ben.folder, name, &fs::read(t.ana.folder.join(name)).unwrap());
+        fs::File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+    }
+    t.ben.receive();
+    assert!(messages(&t.ben).contains(late));
+    for name in &new {
+        put(&t.ben.folder, name, &fs::read(t.ana.folder.join(name)).unwrap());
+    }
+    t.ben.receive();
+    assert_eq!(messages(&t.ben), "");
+    assert!(t.ben.snap().without_pdf.is_empty());
+    t.settle();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_holds_up_nothing_else() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut t = team();
+    let c = t.ana.project.add_code("Trust", RED, None).unwrap();
+    t.ana.share();
+    t.deliver();
+    let file = t.cy.files().into_iter().find(|f| f.contains(&t.cy.snap().me.unwrap().short())).unwrap();
+    let closed = t.ben.folder.join(Path::new(&file).parent().unwrap());
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+    let open = || fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
+    if fs::read_dir(&closed).is_ok() {
+        // Whoever runs this can read everything, so there is nothing to test.
+        return open();
+    }
+    t.ben.receive();
+    open();
+    assert_eq!(t.ben.code(c).name, "Trust");
+    assert_eq!(messages(&t.ben), "A folder from Cy can't be read on this computer. Relecta keeps trying.");
+    t.ben.receive();
+    assert_eq!(messages(&t.ben), "");
+}
+
+#[test]
+fn it_shows_how_recent_everyones_work_is() {
+    let mut t = team();
+    let names = |p: &Person| p.snap().latest.into_iter().map(|l| l.name).collect::<Vec<_>>();
+    assert_eq!(names(&t.ana), ["Ben", "Cy"]);
+    let before = t.ben.snap().latest;
+    t.ana.project.add_code("Trust", RED, None).unwrap();
+    assert_eq!(t.ben.snap().latest, before);
+    t.ana.share();
+    t.settle();
+    let after = t.ben.snap().latest;
+    assert!(after[0].name == "Ana" && after[0].at > before[0].at);
+    assert_eq!(after[1], before[1]);
 }

@@ -148,6 +148,36 @@ export function when(time: string): string {
   return new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** How long ago, as `3 days ago`. */
+export function ago(time: string, now = Date.now()): string {
+  // Clocks of two computers can differ a little.
+  const minutes = Math.max(0, (now - new Date(time).getTime()) / 60_000);
+  const words = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return words.format(-Math.floor(minutes), "minute");
+  if (minutes < 24 * 60) return words.format(-Math.floor(minutes / 60), "hour");
+  return words.format(-Math.floor(minutes / (24 * 60)), "day");
+}
+
+/** What makes a folder arrive on this computer by itself. */
+export function FolderAdvice({ joining = false }: { joining?: boolean }) {
+  return (
+    <ul className="hint" id="folder-advice">
+      {joining && (
+        <li>
+          Is a folder shared with you in OneDrive not on this computer? On OneDrive’s website, select it under Shared
+          and choose Add shortcut to My files.
+        </li>
+      )}
+      <li>
+        OneDrive on a Mac: right-click the folder in Finder and choose Always Keep on This Device. Otherwise files are
+        only downloaded when needed, and not without internet.
+      </li>
+      <li>Nextcloud with virtual files: make the folder always available locally.</li>
+    </ul>
+  );
+}
+
 /** A date without a time, as `2027-01-08`. */
 export const day = (date: string) => new Date(`${date}T12:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
 

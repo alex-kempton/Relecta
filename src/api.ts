@@ -178,6 +178,8 @@ export interface Snapshot {
   /** If it is on one's other device too. */
   nearby: Synced | null;
   messages: string[];
+  /** When each colleague made the newest change that has arrived here. */
+  latest: { name: string; at: string }[];
   can_share_again: boolean;
   fingerprint: string;
 }
@@ -309,6 +311,7 @@ export const api = {
   shareAgain: () => invoke<[number, Snapshot]>("share_again"),
   /** `null` if nothing changed. */
   receive: () => invoke<Snapshot | null>("receive"),
+  receivePdfs: () => invoke<Snapshot | null>("receive_pdfs"),
   snapshot: () => invoke<Snapshot>("snapshot"),
   /** Returns how many were left out, because their code is itself only suggested. */
   acceptSuggestions: (ids: string[]) => invoke<[number, Snapshot]>("accept_suggestions", { ids }),

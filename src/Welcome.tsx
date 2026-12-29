@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
 import { describe, lastSynced, Nearby, useNearby } from "./Nearby";
-import { Dialog, PathField } from "./ui";
+import { Dialog, FolderAdvice, PathField } from "./ui";
 
 /** Where earlier versions of Relecta remembered projects. They stay as they are. */
 function earlier(): { path: string; name: string }[] {
@@ -137,6 +137,7 @@ export function Welcome(props: {
               onChange={setFolder}
             />
           )}
+          {mode === "join" && <FolderAdvice joining />}
           {mode === "restore" && (
             <PathField id="restore-path" label="Backup file" choose="backup" value={backup} onChange={setBackup} />
           )}

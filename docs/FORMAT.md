@@ -257,13 +257,17 @@ overwritten, and colleagues receive both.
 ### Receiving
 
 This happens on opening a project, on returning to the window, and every 30
-seconds, in the background. Relecta only opens files it hasn't used yet. PDFs that are
-still missing come last, so that they don't hold up anything else.
+seconds, in the background. Relecta only opens files it hasn't used yet, eight at a time because
+each may have to be downloaded first. PDFs that are still missing are fetched apart from the rest, so that
+they don't hold up anything else, and each can be read as soon as it is here. A file that was
+no use is only read again if it changed, or after ten minutes.
 
 | What it finds | What it does |
 |---|---|
 | Incomplete, damaged, or being downloaded | Tries again later. Says so if it lasts |
-| Online-only | Opens it, which asks OneDrive or Nextcloud to download it |
+| Online-only | Opens it, which makes the system download it: OneDrive and Nextcloud on a Mac |
+| Only a stand-in ending in `.nextcloud`, which virtual files are on Linux | Says that the folder has to be made always available locally. Opening it wouldn't download anything |
+| A colleague's folder that can't be read | Uses the rest, and says whose it is |
 | Depends on something that isn't here | Holds it: "Waiting for a file from Ben" |
 | A PDF that is missing, incomplete or damaged | Everything else goes on. Says which one is missing |
 | Made by a newer Relecta, or containing anything unknown | Holds it and asks you to update |
@@ -416,7 +420,8 @@ Private texts aren't on your other computer or iPad either. A backup file is the
 | A computer is copied, so two have the same device ID | File names still differ; whichever notices first becomes a new device | None known |
 | A backup from before a private interpretation was shared is restored | It is recognised as shared. If the private text differs, it is kept as a separate private one | You may have to tidy up a duplicate |
 | Two rival decisions keep alternating | Both are always shown, with names | People have to talk to each other |
-| OneDrive or Nextcloud treat files differently than expected | Every file is checked, and only new files are created | Not tested with the real services yet. It isn't confirmed how each marks online-only files, or whether Nextcloud skips our temporary files (it does no harm if it doesn't) |
+| OneDrive or Nextcloud treat files differently than expected | Every file is checked, and only new files are created | Not tested with the real services yet. How they treat online-only and temporary files comes from their documentation and source code. It isn't confirmed that OneDrive never changes a PDF; one that was changed is refused |
+| Syncing has stopped without anyone noticing | The Share window shows how recent each colleague's latest work is | Relecta can't see whether your own files have been uploaded |
 | Very large projects become slow | Results are kept in memory; tested with 50,000 changes, where each action took 0.3 seconds and sharing one | Not tested beyond that |
 
 ## Room for later

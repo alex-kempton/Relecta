@@ -568,6 +568,20 @@ fn receive(app: Shared) -> Reply<Option<Snapshot>> {
     Ok(if project.take_in(found)? { Some(project.snapshot()?) } else { None })
 }
 
+/// Fetch PDFs that are still missing. Apart from the rest, because one can take long.
+#[tauri::command(async)]
+fn receive_pdfs(app: Shared) -> Reply<Option<Snapshot>> {
+    let search = match lock(&app).project.as_ref() {
+        Some(project) => project.pdf_search()?,
+        None => None,
+    };
+    let Some(search) = search else { return Ok(None) };
+    let found = search.run();
+    let mut app = lock(&app);
+    let Some(project) = app.project.as_mut() else { return Ok(None) };
+    Ok(if project.take_in_pdfs(found)? { Some(project.snapshot()?) } else { None })
+}
+
 /// On a Mac, Quit ends the app without asking windows whether they can close.
 /// This makes it close the window instead, which reminds of unshared changes.
 #[cfg(desktop)]
@@ -672,6 +686,7 @@ pub fn run() {
             share,
             share_again,
             receive,
+            receive_pdfs,
             accept_suggestions,
             reject_suggestions,
             accept_code,

@@ -103,22 +103,28 @@ export function App() {
   const folder = snap?.folder;
   useEffect(() => {
     if (!path || !folder) return;
-    let looking = false;
     let stopped = false;
-    const look = async () => {
-      if (looking) return;
-      looking = true;
-      try {
-        // PDFs come after everything else, so look again for as long as there is news.
-        for (let next; !stopped && (next = await api.receive()); ) {
-          if (!stopped) setSnap(next);
+    /** Fetch for as long as there is news, but never twice at the same time. */
+    const keep = (fetch: () => Promise<Snapshot | null>) => {
+      let busy = false;
+      return async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          for (let next; !stopped && (next = await fetch()); ) {
+            if (!stopped) setSnap(next);
+          }
+        } catch (e) {
+          if (!stopped) setError(problem(e));
         }
-      } catch (e) {
-        if (!stopped) setError(problem(e));
-      }
-      looking = false;
+        busy = false;
+      };
     };
-    void look();
+    const work = keep(api.receive);
+    const pdfs = keep(api.receivePdfs);
+    // Work never waits for a PDF, however long that takes to download.
+    const look = () => void work().then(pdfs);
+    look();
     const timer = setInterval(look, LOOK_EVERY);
     window.addEventListener("focus", look);
     return () => {

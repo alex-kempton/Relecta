@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +25,16 @@ const PDFS: &str = "pdfs";
 pub(crate) const MAX_PDF: usize = 200 << 20;
 /// Larger shares are divided over several files well before this.
 const MAX_SHARE: usize = 200 << 20;
+/// What Nextcloud on Linux adds to the name of a file that is only online. Such a file
+/// holds nothing, and opening it doesn't download the real one.
+const STAND_IN: &str = ".nextcloud";
+/// How many files are read, and perhaps downloaded, at the same time.
+const AT_ONCE: usize = 8;
+/// A file that was no use is read again after this, even if it looks the same.
+const AGAIN: Duration = Duration::from_secs(600);
+/// PDFs that arrive quickly are shown together.
+const TOGETHER: Duration = Duration::from_secs(1);
+pub(crate) const ONLY_ONLINE: &str = "In Nextcloud, make the shared folder always available locally.";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Header {
@@ -48,7 +60,7 @@ pub(crate) struct ShareFile {
     pub changes: Vec<(Id, Change, String)>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Unreadable {
     /// Not all here yet, or damaged.
     Incomplete,
@@ -56,7 +68,21 @@ pub(crate) enum Unreadable {
     Newer,
     /// Made by an earlier version of Relecta.
     Older,
+    /// Not where it says it belongs.
+    Misplaced,
 }
+
+/// A file that was read completely and was no use, and what it looked like then.
+#[derive(Debug, Clone)]
+pub(crate) struct Tried {
+    size: u64,
+    modified: SystemTime,
+    at: Instant,
+    why: Unreadable,
+}
+
+/// What was no use before, by name.
+pub(crate) type TriedFiles = HashMap<String, Tried>;
 
 pub(crate) fn write_share(header: &Header, lines: &[String]) -> Result<(Id, Vec<u8>)> {
     let mut body = serde_json::to_string(header)?;
@@ -150,9 +176,10 @@ pub struct Search {
     pub(crate) used: HashMap<String, UsedFile>,
     pub(crate) texts: HashSet<Id>,
     pub(crate) wanted: HashSet<Id>,
-    /// PDFs that are still missing here, and where to put them.
     pub(crate) wanted_pdfs: HashSet<Id>,
-    pub(crate) pdf_dir: PathBuf,
+    pub(crate) tried: TriedFiles,
+    /// Share files that were read just before this.
+    pub(crate) at_hand: HashMap<String, ShareFile>,
 }
 
 #[derive(Default)]
@@ -161,14 +188,34 @@ pub struct Found {
     pub(crate) unreachable: bool,
     pub(crate) files: Vec<(String, u64, ShareFile)>,
     pub(crate) texts: Vec<(Id, String)>,
-    /// How many PDFs were put in place.
-    pub(crate) pdfs: usize,
+    pub(crate) tried: TriedFiles,
     /// Names of share files.
     pub(crate) incomplete: Vec<String>,
     pub(crate) newer: Vec<String>,
     pub(crate) gone: Vec<String>,
+    /// Names of files that are needed, but that only the sync program can download.
+    pub(crate) online: Vec<String>,
+    /// Folders that can't be read.
+    pub(crate) unread: Vec<String>,
     /// Names that have no place here.
     pub(crate) unexpected: Vec<String>,
+}
+
+/// PDFs to look for. They can be big, so nothing else waits for them.
+pub struct PdfSearch {
+    pub(crate) folder: PathBuf,
+    pub(crate) wanted: HashSet<Id>,
+    pub(crate) tried: TriedFiles,
+    /// Where to put them.
+    pub(crate) pdf_dir: PathBuf,
+}
+
+#[derive(Default)]
+pub struct FoundPdfs {
+    pub(crate) folder: PathBuf,
+    /// How many were put in place.
+    pub(crate) count: usize,
+    pub(crate) tried: TriedFiles,
 }
 
 enum Place {
@@ -214,13 +261,64 @@ fn is_clutter(name: &str) -> bool {
         || ["desktop.ini", "thumbs.db", "icon\r"].contains(&lower.as_str())
 }
 
-/// All files, by name. Links are never followed.
-fn list(root: &Path) -> io::Result<Vec<(String, u64)>> {
+#[derive(Clone)]
+struct Entry {
+    name: String,
+    size: u64,
+    modified: Option<SystemTime>,
+}
+
+impl Entry {
+    /// What was wrong with it, if there is no reason to read it again.
+    fn known(&self, tried: &TriedFiles) -> Option<Unreadable> {
+        let before = tried.get(&self.name)?;
+        let same = before.size == self.size && Some(before.modified) == self.modified;
+        (same && before.at.elapsed() < AGAIN).then_some(before.why)
+    }
+
+    /// Remember that it was read completely in vain, so that it is only read again if it changed.
+    fn no_use(&self, why: Unreadable, tried: &mut TriedFiles) {
+        let Some(modified) = self.modified else { return };
+        // It may still be being written, within what the clock can tell apart.
+        if modified.elapsed().is_ok_and(|ago| ago > Duration::from_secs(2)) {
+            let now = Tried { size: self.size, modified, at: Instant::now(), why };
+            tried.insert(self.name.clone(), now);
+        }
+    }
+
+    fn read(&self, root: &Path, limit: usize) -> io::Result<Vec<u8>> {
+        if self.size > limit as u64 {
+            return Err(io::Error::other("too large"));
+        }
+        let mut bytes = Vec::new();
+        File::open(root.join(&self.name))?.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > limit {
+            return Err(io::Error::other("too large"));
+        }
+        Ok(bytes)
+    }
+}
+
+/// All files by name, and the folders of people that can't be read. Links are never followed.
+fn list(root: &Path) -> io::Result<(Vec<Entry>, Vec<String>)> {
     let mut files = Vec::new();
+    let mut unread = Vec::new();
     let mut todo = vec![(String::new(), 0)];
     while let Some((dir, depth)) = todo.pop() {
-        for entry in fs::read_dir(root.join(&dir))? {
-            let entry = entry?;
+        let entries = fs::read_dir(root.join(&dir)).and_then(|all| all.collect::<io::Result<Vec<_>>>());
+        let entries = match entries {
+            Ok(entries) => entries,
+            Err(e) if dir.is_empty() || dir == PEOPLE => return Err(e),
+            Err(_) if dir.starts_with("people/") => {
+                unread.push(dir);
+                continue;
+            }
+            Err(_) => {
+                files.push(Entry { name: format!("{dir}/"), size: 0, modified: None });
+                continue;
+            }
+        };
+        for entry in entries {
             let file = entry.file_name().to_string_lossy().into_owned();
             if is_clutter(&file) {
                 continue;
@@ -231,77 +329,120 @@ fn list(root: &Path) -> io::Result<Vec<(String, u64)>> {
             if info.is_dir() && depth < 4 {
                 todo.push((name, depth + 1));
             } else if info.is_file() {
-                files.push((name, info.len()));
+                files.push(Entry { name, size: info.len(), modified: info.modified().ok() });
             } else {
-                files.push((format!("{name}/"), 0));
+                files.push(Entry { name: format!("{name}/"), size: 0, modified: None });
             }
         }
     }
-    files.sort();
-    Ok(files)
+    files.sort_by(|a, b| a.name.cmp(&b.name));
+    unread.sort();
+    Ok((files, unread))
 }
 
-fn read(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    File::open(path)?.take(limit as u64 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > limit {
-        return Err(io::Error::other("too large"));
-    }
-    Ok(bytes)
+/// Read share files, several at a time because each may have to be downloaded first.
+/// `None` is for one that couldn't be read at all.
+fn read_shares(root: &Path, files: &[&Entry]) -> Vec<Option<std::result::Result<ShareFile, Unreadable>>> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        while let Some((i, file)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, files.get(i)?))) {
+            done.push((i, file.read(root, MAX_SHARE).ok().map(|bytes| read_share(&bytes))));
+        }
+        done
+    };
+    let mut all: Vec<_> = std::thread::scope(|scope| {
+        let others: Vec<_> = (1..files.len().min(AT_ONCE)).map(|_| scope.spawn(work)).collect();
+        let mut all = work();
+        for other in others {
+            all.extend(other.join().expect("reading doesn't panic"));
+        }
+        all
+    });
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, share)| share).collect()
+}
+
+/// Whether a share file is in the place that it says.
+fn fits(share: &ShareFile, project: Id, place: &Place) -> bool {
+    let Place::Share { person, device, number, checksum } = place else { return false };
+    let h = &share.header;
+    h.project == project
+        && h.person.short() == *person
+        && h.device == *device
+        && h.number == *number
+        && share.checksum.short() == *checksum
 }
 
 impl Search {
-    pub fn run(self) -> Found {
+    pub fn run(mut self) -> Found {
         let mut found = Found { folder: self.folder.clone(), ..Found::default() };
-        let Ok(files) = list(&self.folder) else {
+        let Ok((files, unread)) = list(&self.folder) else {
             found.unreachable = true;
             return found;
         };
-        let mut texts: HashMap<Id, Vec<String>> = HashMap::new();
-        let mut pdfs: HashMap<Id, Vec<String>> = HashMap::new();
+        let mut texts: HashMap<Id, Vec<&Entry>> = HashMap::new();
+        let mut pdfs: HashSet<Id> = HashSet::new();
+        // Texts and PDFs of which only the name is here.
+        let mut stand_ins: Vec<(Place, &Entry)> = Vec::new();
         let mut present = HashSet::new();
-        for (name, size) in files {
-            // Nextcloud on Linux marks files that are only online with a suffix.
-            let real = name.strip_suffix(".nextcloud").unwrap_or(&name);
+        let mut new = Vec::new();
+        for file in &files {
+            let real = file.name.strip_suffix(STAND_IN).unwrap_or(&file.name);
+            let here = real == file.name;
             match place_of(real) {
-                None => found.unexpected.push(name),
-                Some(Place::Text(id)) if real == name => texts.entry(id).or_default().push(name),
-                Some(Place::Pdf(id)) if real == name => pdfs.entry(id).or_default().push(name),
-                Some(Place::Text(_) | Place::Pdf(_)) => {}
-                Some(Place::Share { person, device, number, checksum }) => {
-                    present.insert(real.to_string());
-                    if let Some(used) = self.used.get(real) {
-                        if real == name && used.size != size {
-                            found.incomplete.push(name);
-                        }
-                        continue;
-                    }
-                    let bytes = read(&self.folder.join(&name), MAX_SHARE);
-                    match bytes.map_err(|_| Unreadable::Incomplete).and_then(|b| read_share(&b)) {
-                        Err(Unreadable::Incomplete) => found.incomplete.push(real.to_string()),
-                        Err(Unreadable::Newer) => found.newer.push(name),
-                        Err(Unreadable::Older) => found.unexpected.push(name),
-                        Ok(share) => {
-                            let h = &share.header;
-                            let fits = h.project == self.project
-                                && h.person.short() == person
-                                && h.device == device
-                                && h.number == number
-                                && share.checksum.short() == checksum;
-                            if fits {
-                                found.files.push((name, size, share));
-                            } else {
-                                found.unexpected.push(name);
-                            }
-                        }
+                None => found.unexpected.push(file.name.clone()),
+                Some(Place::Text(id)) if here => texts.entry(id).or_default().push(file),
+                Some(Place::Pdf(id)) if here => drop(pdfs.insert(id)),
+                Some(place @ (Place::Text(_) | Place::Pdf(_))) => stand_ins.push((place, file)),
+                Some(place) => {
+                    present.insert(real);
+                    match self.used.get(real) {
+                        Some(used) if here && used.size != file.size => found.incomplete.push(file.name.clone()),
+                        Some(_) => {}
+                        None if here => new.push((file, place)),
+                        None => found.online.push(file.name.clone()),
                     }
                 }
             }
         }
-        found.gone = self.used.keys().filter(|n| !present.contains(*n)).cloned().collect();
+        let away = |name: &str| unread.iter().any(|dir| name.strip_prefix(dir.as_str()).is_some_and(|n| n.starts_with('/')));
+        found.gone = self.used.keys().filter(|n| !present.contains(n.as_str()) && !away(n)).cloned().collect();
         found.gone.sort();
 
-        let mut wanted = self.wanted.clone();
+        let mut shares = Vec::new();
+        let mut unopened = Vec::new();
+        for (file, place) in new {
+            if let Some(share) = self.at_hand.remove(&file.name) {
+                shares.push((file, place, Some(Ok(share))));
+            } else if let Some(why) = file.known(&self.tried) {
+                found.set_aside(file, why);
+            } else {
+                unopened.push((file, place));
+            }
+        }
+        let read = read_shares(&self.folder, &unopened.iter().map(|(file, _)| *file).collect::<Vec<_>>());
+        shares.extend(unopened.into_iter().zip(read).map(|((file, place), share)| (file, place, share)));
+        shares.sort_by(|(a, ..), (b, ..)| a.name.cmp(&b.name));
+        for (file, place, share) in shares {
+            let why = match share {
+                Some(Ok(share)) if fits(&share, self.project, &place) => {
+                    found.files.push((file.name.clone(), file.size, share));
+                    continue;
+                }
+                Some(Ok(_)) => Unreadable::Misplaced,
+                Some(Err(why)) => why,
+                None => {
+                    found.set_aside(file, Unreadable::Incomplete);
+                    continue;
+                }
+            };
+            file.no_use(why, &mut found.tried);
+            found.set_aside(file, why);
+        }
+        found.incomplete.sort();
+
+        let mut wanted = self.wanted;
         for (_, change, _) in found.files.iter().flat_map(|(_, _, s)| &s.changes) {
             if let What::AddSource { sha256, .. } = change.what {
                 wanted.insert(sha256);
@@ -309,55 +450,111 @@ impl Search {
         }
         for id in wanted.difference(&self.texts) {
             // Several devices may have one; any that is complete will do.
-            for name in texts.get(id).into_iter().flatten() {
-                let Ok(bytes) = read(&self.folder.join(name), 4 * MAX_SOURCE) else { continue };
-                if Id::of(&bytes) == *id {
-                    if let Ok(text) = String::from_utf8(bytes) {
+            for file in texts.get(id).into_iter().flatten() {
+                if file.known(&self.tried).is_some() {
+                    continue;
+                }
+                let Ok(bytes) = file.read(&self.folder, 4 * MAX_SOURCE) else { continue };
+                match String::from_utf8(bytes) {
+                    Ok(text) if Id::of(text.as_bytes()) == *id => {
                         found.texts.push((*id, text));
                         break;
                     }
+                    _ => file.no_use(Unreadable::Incomplete, &mut found.tried),
                 }
             }
         }
-        // PDFs can be big, so whatever else is new goes first.
-        if found.files.is_empty() && found.texts.is_empty() {
-            for id in &self.wanted_pdfs {
-                found.pdfs += usize::from(pdfs.get(id).into_iter().flatten().any(|n| self.take_pdf(*id, n)));
+        for (place, file) in stand_ins {
+            let needed = match place {
+                Place::Text(id) => wanted.contains(&id) && !self.texts.contains(&id) && !texts.contains_key(&id),
+                Place::Pdf(id) => self.wanted_pdfs.contains(&id) && !pdfs.contains(&id),
+                Place::Share { .. } => false,
+            };
+            if needed {
+                found.online.push(file.name.clone());
+            }
+        }
+        found.unread = unread;
+        found
+    }
+}
+
+impl Found {
+    fn set_aside(&mut self, file: &Entry, why: Unreadable) {
+        let names = match why {
+            Unreadable::Incomplete => &mut self.incomplete,
+            Unreadable::Newer => &mut self.newer,
+            Unreadable::Older | Unreadable::Misplaced => &mut self.unexpected,
+        };
+        names.push(file.name.clone());
+    }
+}
+
+impl PdfSearch {
+    /// Fetches at least one if it can, and as many as arrive quickly, so that each can be
+    /// used without waiting for the rest.
+    pub fn run(self) -> FoundPdfs {
+        let mut found = FoundPdfs { folder: self.folder.clone(), ..FoundPdfs::default() };
+        if self.wanted.is_empty() {
+            return found;
+        }
+        let Ok((files, _)) = list(&self.folder) else { return found };
+        let mut pdfs: HashMap<Id, Vec<Entry>> = HashMap::new();
+        for file in files {
+            if let Some(Place::Pdf(id)) = place_of(&file.name) {
+                pdfs.entry(id).or_default().push(file);
+            }
+        }
+        let start = Instant::now();
+        for id in &self.wanted {
+            // Several devices may have one; any that is complete will do.
+            for file in pdfs.get(id).into_iter().flatten() {
+                if file.known(&self.tried).is_some() {
+                    continue;
+                }
+                let Ok(bytes) = file.read(&self.folder, MAX_PDF) else { continue };
+                // Its name says what it must contain.
+                if Id::of(&bytes) != *id {
+                    file.no_use(Unreadable::Incomplete, &mut found.tried);
+                    continue;
+                }
+                // The project may have been removed in the meantime.
+                let there = self.pdf_dir.parent().is_some_and(Path::exists);
+                found.count += usize::from(there && place(&self.pdf_dir, &format!("{id}.pdf"), &bytes).is_ok());
+                break;
+            }
+            if found.count > 0 && start.elapsed() > TOGETHER {
+                break;
             }
         }
         found
     }
-
-    /// Copy a PDF that has arrived completely. Its name says what it must contain.
-    fn take_pdf(&self, id: Id, name: &str) -> bool {
-        read(&self.folder.join(name), MAX_PDF).is_ok_and(|bytes| {
-            // The project may have been removed in the meantime.
-            Id::of(&bytes) == id
-                && self.pdf_dir.parent().is_some_and(Path::exists)
-                && place(&self.pdf_dir, &format!("{id}.pdf"), &bytes).is_ok()
-        })
-    }
 }
+
+/// The project in a folder, and its share files that could be read.
+pub(crate) type Inspected = (Id, HashMap<String, ShareFile>);
 
 /// Whether a folder can hold this project, or any one project if `None`.
 /// Returns the project that is in it.
-pub(crate) fn inspect(folder: &Path) -> Result<Option<Id>> {
+pub(crate) fn inspect(folder: &Path) -> Result<Option<Inspected>> {
     if !folder.is_absolute() || !folder.is_dir() {
         return msg("That folder doesn't exist.");
     }
     if is_old_project(folder) {
         return msg(OLD_PROJECT);
     }
-    let files = list(folder)?;
+    let (files, unread) = list(folder)?;
+    let is_share = |name: &str| matches!(place_of(name), Some(Place::Share { .. }));
+    let online = files.iter().any(|f| f.name.strip_suffix(STAND_IN).is_some_and(is_share));
+    let shares: Vec<&Entry> = files.iter().filter(|f| is_share(&f.name)).collect();
     let mut projects = HashSet::new();
-    let mut unreadable = false;
-    for (name, _) in &files {
-        let Some(Place::Share { .. }) = place_of(name.strip_suffix(".nextcloud").unwrap_or(name)) else {
-            continue;
-        };
-        match read(&folder.join(name), MAX_SHARE).ok().map(|b| read_share(&b)) {
+    let mut at_hand = HashMap::new();
+    let mut unreadable = !unread.is_empty();
+    for (file, share) in shares.iter().zip(read_shares(folder, &shares)) {
+        match share {
             Some(Ok(share)) => {
                 projects.insert(share.header.project);
+                at_hand.insert(file.name.clone(), share);
             }
             Some(Err(Unreadable::Newer)) => {
                 return msg("This project was shared with a newer version of Relecta. Please update.")
@@ -369,7 +566,10 @@ pub(crate) fn inspect(folder: &Path) -> Result<Option<Id>> {
     let mut projects = projects.into_iter();
     match (projects.next(), projects.next()) {
         (Some(_), Some(_)) => msg("There are two different Relecta projects in that folder. Each needs a folder of its own."),
-        (Some(one), None) => Ok(Some(one)),
+        (Some(one), None) => Ok(Some((one, at_hand))),
+        (None, _) if online => {
+            msg(format!("There is a Relecta project in that folder, but its files are only online. {ONLY_ONLINE}"))
+        }
         (None, _) if unreadable || folder.join(PEOPLE).exists() => {
             msg("There is a Relecta project in that folder, but it hasn't finished arriving on this computer. Try again in a while.")
         }

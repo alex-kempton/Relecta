@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, problem, type Snapshot } from "./api";
-import { approve, changes, Dialog, isApproved, PathField } from "./ui";
+import { ago, approve, changes, Dialog, FolderAdvice, isApproved, PathField, when } from "./ui";
 
 /** Choose the shared folder the first time, then share what is new. */
 export function ShareDialog(props: {
@@ -59,6 +59,19 @@ export function ShareDialog(props: {
           </button>
         </p>
       )}
+      {snap.folder && snap.latest.length > 0 && (
+        <div className="hint" id="latest">
+          <ul>
+            {snap.latest.map((l, i) => (
+              <li key={i}>
+                Latest from {l.name}: <span title={when(l.at)}>{ago(l.at)}</span>
+              </li>
+            ))}
+          </ul>
+          If you expected something newer, check that they pressed Share, and that OneDrive or Nextcloud is running and
+          up to date on both computers.
+        </div>
+      )}
       {snap.folder && (
         <p className="hint">
           Project check: <strong className="fingerprint">{snap.fingerprint}</strong>. A colleague who sees
@@ -108,14 +121,17 @@ export function ShareDialog(props: {
         }}
       >
         {choosing ? (
-          <PathField
-            id="folder"
-            label="Shared folder"
-            hint="An empty folder that OneDrive or Nextcloud keeps up to date, and that you have shared with your colleagues."
-            choose="folder"
-            value={folder}
-            onChange={setFolder}
-          />
+          <>
+            <PathField
+              id="folder"
+              label="Shared folder"
+              hint="An empty folder that OneDrive or Nextcloud keeps up to date, and that you have shared with your colleagues."
+              choose="folder"
+              value={folder}
+              onChange={setFolder}
+            />
+            <FolderAdvice />
+          </>
         ) : (
           <p>
             <span className="path">{folder}</span>{" "}
