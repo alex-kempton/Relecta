@@ -2642,6 +2642,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "relecta-core",
+ "relecta-nearby",
  "rmcp",
  "serde",
  "serde_json",
@@ -2667,6 +2668,17 @@ dependencies = [
  "thiserror 2.0.24",
  "time",
  "unicode-normalization",
+]
+
+[[package]]
+name = "relecta-nearby"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "getrandom 0.4.4",
+ "objc2",
+ "serde",
+ "sha2 0.10.9",
 ]
 
 [[package]]
