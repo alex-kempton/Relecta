@@ -1,0 +1,9 @@
+<!-- icon.png without its edge and corners, because iPads round those themselves. The picture in ios.xcassets
+     is the AppIcon-512@2x.png that `npx tauri icon src-tauri/icons/ios.svg -o a-new-folder` makes of this. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 32 448 448" width="1024" height="1024">
+  <path fill="#22423d" d="M32 32h448v448H32z" />
+  <g stroke-width="36" stroke-linecap="round">
+    <path stroke="#f3efe4" d="M125 165h262M125 347h225" />
+    <path stroke="#e9b44c" d="M125 256h185" />
+  </g>
+</svg>
