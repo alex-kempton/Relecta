@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "./align";
-import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from "./pdf";
-// After `pdf`, whose library it builds on.
-import { TextLayerBuilder } from "pdfjs-dist/legacy/web/pdf_viewer.mjs";
+import { roomAround } from "./dragging";
+import { normalizeUnicode, openPdf, TextLayer, type PDFDocumentProxy, type PDFPageProxy } from "./pdf";
 
 /** The words of a page that is being shown, as invisible text on top of its picture. */
 export interface Layer {
@@ -47,6 +46,33 @@ async function fit(page: PDFPageProxy, box: HTMLElement, elements: HTMLElement[]
   });
   straight.forEach(({ element, width }, i) => {
     if (long[i]) element.style.setProperty("--scale-x", String((width * scale) / long[i]));
+  });
+}
+
+/**
+ * Fingers are often beside or between the lines, where WebKit takes the end of the paragraph for
+ * what is nearest. So each line gets the empty space around it, without looking any different.
+ */
+function spread(page: PDFPageProxy, box: HTMLElement, elements: HTMLElement[]) {
+  if (!matchMedia("(any-pointer: coarse)").matches || page.getViewport({ scale: 1 }).rotation) return;
+  const lines = elements.filter((e) => e.textContent!.trim() && !parseFloat(e.style.getPropertyValue("--rotate") || "0"));
+  const boxes = lines.map((e) => e.getBoundingClientRect());
+  const sizes = lines.map((e) => ({ width: e.offsetWidth, height: e.offsetHeight, em: parseFloat(getComputedStyle(e).fontSize) }));
+  roomAround(boxes, box.getBoundingClientRect()).forEach((room, i) => {
+    const { width, height, em } = sizes[i]!;
+    // Lines are stretched, and grow when zooming in.
+    const across = width / boxes[i]!.width / em;
+    const along = height / boxes[i]!.height / em;
+    const [top, right, bottom, left] = [room.top * along, room.right * across, room.bottom * along, room.left * across];
+    if (![top, right, bottom, left].every(Number.isFinite)) return;
+    const { style, classList } = lines[i]!;
+    classList.add("roomy");
+    // As high as it can be without a selection looking odd.
+    style.setProperty("--up", `${Math.min(top, 0.6)}em`);
+    style.setProperty("--down", `${Math.min(bottom, 0.6)}em`);
+    style.padding = `${top}em ${right}em ${bottom}em ${left}em`;
+    style.margin = `${-top}em 0 0 ${-left}em`;
+    style.transformOrigin = `${left}em ${top}em`;
   });
 }
 
@@ -225,31 +251,34 @@ function Page(props: { page: PDFPageProxy; room: number; paint: (layer: Layer) =
   useEffect(() => {
     if (!wanted) return;
     let current = true;
-    let elements: HTMLElement[] = [];
-    let texts: string[] = [];
-    const builder = new TextLayerBuilder({
-      pdfPage: page as never,
-      highlighter: {
-        setTextMapping: (e: HTMLElement[], t: string[]) => ([elements, texts] = [e, t]),
-        enable() {},
-        disable() {},
-      } as never,
+    const words = document.createElement("div");
+    words.className = "textLayer";
+    words.tabIndex = 0;
+    // Only the words: they are invisible here, and would be so wherever they are pasted.
+    words.addEventListener("copy", (e) => {
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", normalizeUnicode(String(window.getSelection())).replaceAll("\0", ""));
     });
-    box.current!.append(builder.div);
-    builder
-      .render({
-        viewport: page.getViewport({ scale: 1 }),
-        images: undefined as never,
-        // The same as when the text was read.
-        textContentParams: { includeMarkedContent: true },
-      })
+    // Not with PDF.js's own TextLayerBuilder: it moves an element about in the words while they are
+    // being selected, and on an iPad the selection then jumps or gets stuck.
+    const lines = new TextLayer({
+      // The same as when the text was read.
+      textContentSource: page.streamTextContent({ includeMarkedContent: true }),
+      container: words,
+      viewport: page.getViewport({ scale: 1 }),
+    });
+    box.current!.append(words);
+    lines
+      .render()
       // Without it, marks are less exact, but all there.
-      .then(() => (current ? fit(page, box.current!, elements).catch(() => undefined) : undefined))
+      .then(() => (current ? fit(page, box.current!, lines.textDivs).catch(() => undefined) : undefined))
       .then(
         () => {
           if (!current) return;
+          spread(page, box.current!, lines.textDivs);
+          const texts = lines.textContentItemsStr;
           let start = 0;
-          const parts = elements.map((element, i) => {
+          const parts = lines.textDivs.map((element, i) => {
             const text = texts[i]!;
             start += text.length;
             return { element, start: start - text.length, text, marks: "" };
@@ -260,8 +289,8 @@ function Page(props: { page: PDFPageProxy; room: number; paint: (layer: Layer) =
       );
     return () => {
       current = false;
-      builder.cancel();
-      builder.div.remove();
+      lines.cancel();
+      words.remove();
       setLayer(null);
     };
   }, [wanted, page]);
@@ -315,8 +344,6 @@ export function dress<T>(
       if (from > at) children.push(text(at, from));
       const mark = make(run, run.start >= part.start);
       mark.textContent = text(from, to);
-      // Tells PDF.js that this is part of a line, not a line of its own.
-      mark.classList.add("highlight");
       children.push(mark);
       at = to;
     }

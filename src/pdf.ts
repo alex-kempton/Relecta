@@ -8,6 +8,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.mjs";
 
 export const EXTRACTOR = `pdf.js ${pdfjs.version}, joined letters read`;
 export type { PDFDocumentProxy, PDFPageProxy };
+export const { normalizeUnicode, TextLayer } = pdfjs;
 
 /** Hands `bytes` over to PDF.js. They may come from a colleague, so nothing in them is trusted. */
 export async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {

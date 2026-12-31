@@ -259,8 +259,12 @@ article.paper { background: #dfe4e0; }
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 .textLayer .markedContent { display: contents; }
-.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; -webkit-user-select: none; user-select: none; }
-.textLayer.selecting .endOfContent { top: 0; }
+/* Above the letters of a line, WebKit takes its start for what is nearest, and below them its end. This
+   counts as a very high letter that reaches a little into the next line, and takes no room itself. */
+.textLayer .roomy::before {
+  content: ""; display: inline-block; width: 0; height: calc(1.2em + var(--up) + var(--down));
+  margin: calc(-0.94em - var(--up)) 0 calc(-0.26em - var(--down));
+}
 .textLayer ::selection { background: rgb(31 42 40 / 0.22); color: transparent; }
 .textLayer br::selection { background: transparent; }
 .textLayer mark { color: transparent; background: none; padding: 2px 0; }

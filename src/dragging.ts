@@ -27,6 +27,35 @@ export function nearest(boxes: Box[], x: number, y: number): number {
   return least(line, (b) => outside(x, b.left, b.right));
 }
 
+/**
+ * How far each line can reach on every side, so that together they fill the page without overlapping:
+ * halfway to the next one, or to the edge.
+ */
+export function roomAround(boxes: Box[], page: Box): Box[] {
+  const middle = (b: Box) => (b.top + b.bottom) / 2;
+  const share = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1;
+  const tall = boxes.map((b, i) => {
+    let [top, bottom] = [page.top, page.bottom];
+    boxes.forEach((o, j) => {
+      if (i === j || !share(b, o)) return;
+      if (middle(o) < middle(b)) top = Math.max(top, Math.min(b.top, (o.bottom + b.top) / 2));
+      if (middle(o) > middle(b)) bottom = Math.min(bottom, Math.max(b.bottom, (b.bottom + o.top) / 2));
+    });
+    return { ...b, top, bottom };
+  });
+  return tall.map((b, i) => {
+    let [left, right] = [page.left, page.right];
+    tall.forEach((o, j) => {
+      if (i === j || share(b, o) || Math.min(b.bottom, o.bottom) <= Math.max(b.top, o.top)) return;
+      if (o.left < b.left) left = Math.max(left, Math.min(b.left, (o.right + b.left) / 2));
+      else right = Math.min(right, Math.max(b.right, (b.right + o.left) / 2));
+    });
+    const own = boxes[i]!;
+    const more = (far: number) => Math.max(0, far);
+    return { left: more(own.left - left), top: more(own.top - b.top), right: more(right - own.right), bottom: more(b.bottom - own.bottom) };
+  });
+}
+
 interface Caret {
   node: Text;
   offset: number;
@@ -40,8 +69,11 @@ function caretAt(layers: Layer[], x: number, y: number): Caret | null {
   const parts = layer.parts.filter((p) => p.text.trim());
   // On a page turned on its side, lines run up or down.
   const turned = Number(layer.box.querySelector<HTMLElement>(".textLayer")?.dataset.mainRotation ?? 0) % 180 !== 0;
+  const range = document.createRange();
   const boxes = parts.map(({ element }) => {
-    const { left, top, right, bottom } = element.getBoundingClientRect();
+    // Only the words, without the room around them.
+    range.selectNodeContents(element);
+    const { left, top, right, bottom } = range.getBoundingClientRect();
     return turned ? { left: top, top: left, right: bottom, bottom: right } : { left, top, right, bottom };
   });
   const part = parts[turned ? nearest(boxes, y, x) : nearest(boxes, x, y)];
@@ -49,7 +81,6 @@ function caretAt(layers: Layer[], x: number, y: number): Caret | null {
 
   const letters: { node: Text; from: number; to: number; x: number; y: number; far: number }[] = [];
   const walk = document.createTreeWalker(part.element, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
   for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
     let from = 0;
     for (const letter of node.data) {
