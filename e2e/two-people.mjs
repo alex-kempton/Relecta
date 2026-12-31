@@ -235,6 +235,22 @@ class Person {
       kind, css,
     );
   }
+  /** Drag a passage of the open interpretation below everything in its text. */
+  async quote(words) {
+    await this.find(".interpretation .passages li[draggable=true]", words);
+    await this.run(
+      `const li = [...document.querySelectorAll(".interpretation .passages li")].find((l) => l.innerText.includes(arguments[0]));
+       const last = [...document.querySelectorAll("#writing .cm-line")].at(-1);
+       last.scrollIntoView({ block: "center" });
+       const { left, bottom } = last.getBoundingClientRect();
+       const dataTransfer = new DataTransfer();
+       const send = (to, kind) => to.dispatchEvent(
+         new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer, clientX: left + 30, clientY: bottom - 3 }));
+       send(li, "dragstart"); send(last, "dragover"); send(last, "drop"); send(li, "dragend")`,
+      words,
+    );
+    await this.find(".quote-line", words);
+  }
   async writeNote() {
     await this.open("#add-source-menu");
     await this.click(".menu-items button", "Write a field note");
@@ -904,6 +920,11 @@ try {
   await ana.find(".code-view");
   await ana.click(".interpretations button", "one person who listens");
   await ana.find(".interpretation .passages li", dragged);
+  // And from there into its text, as a quote that leads back to its place.
+  await ana.quote(dragged);
+  await ana.find("#writing .chip.passage");
+  await ana.find(".interpretation [role=status]", "Saved");
+  await ana.shot("28-quoted");
   await ana.share();
   await carry(ana, ben);
   // Ben has the folder with both.
@@ -1211,8 +1232,8 @@ try {
   await cy.find("mark", "closed");
 
   // Several files can be dropped at once, also while the list is hidden, and are checked one by one.
-  await cy.find("#project-list .drop-zone", "Drop PDFs here");
-  await cy.shot("34-drop-zone");
+  await cy.find("#project-list .file-button:not(.drop-zone)", "Choose PDFs");
+  await cy.shot("34-choose");
   await cy.click(".toggle.left");
   await cy.find("body:has(#project-list[hidden])");
   await cy.drag("dragenter", "main");

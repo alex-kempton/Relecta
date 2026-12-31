@@ -4,10 +4,11 @@
 //   [Trust](relecta:code/<id>)
 //   [interpretation](relecta:interpretation/<id>)
 //   [Interview 1, p. 2](relecta:passage/<source>/<start>-<end>)
-// Links to passages, below their words on lines that start with ">", are only in
-// texts from before December 2026. They are still shown, but no longer made.
+// A passage that was dragged into a text is its words, on lines that start with ">",
+// and a link like the last one below them.
 
 import type { Interpretation, Snapshot, Source } from "./api";
+import type { Passage } from "./passages";
 
 /** Everything with a name that a text can link to. */
 export type Named = "code" | "source" | "interpretation";
@@ -59,6 +60,37 @@ export function withoutLinks(text: string): string {
 export function placeName(source: Source, start: number): string {
   if (source.pages.length < 2) return source.title;
   return `${source.title}, p. ${source.pages.filter((p) => p <= start).length}`;
+}
+
+/** A passage as a block of its own, with a link back to it. */
+export function quoteBlock({ quote, start, end }: Pick<Passage, "quote" | "start" | "end">, source: Source): string {
+  const lines = quote.split("\n").map((line) => `> ${line}`.trimEnd());
+  return `${lines.join("\n")}\n> ${writeLink(placeName(source, start), { kind: "passage", id: source.id, start, end })}`;
+}
+
+/**
+ * How to put a block after the paragraph or quote around `at`, or above everything, with an
+ * empty line on either side. `cursor` is where to continue writing.
+ */
+export function insertBlock(text: string, at: number, above: boolean, block: string) {
+  if (above && text.trim()) return { from: 0, insert: `${block}\n\n`, cursor: block.length + 2 };
+  const lineEnd = (from: number) => {
+    const end = text.indexOf("\n", from);
+    return end < 0 ? text.length : end;
+  };
+  let from = lineEnd(at);
+  // Never in the middle of another quote.
+  if (text[text.lastIndexOf("\n", at - 1) + 1] === ">") {
+    while (text[from + 1] === ">") from = lineEnd(from + 1);
+  }
+  const before = text.slice(0, from);
+  const after = text.slice(from);
+  const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  const tail = after.trim()
+    ? // A line of its own to write on, or words would run into what follows.
+      after.startsWith("\n\n") ? "\n\n" : "\n\n\n"
+    : after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+  return { from, insert: lead + block + tail, cursor: from + lead.length + block.length + 2 };
 }
 
 export type Names = Pick<Snapshot, "codes" | "sources" | "interpretations">;

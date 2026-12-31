@@ -14,6 +14,7 @@ import { HINT, titled } from "./interpret";
 import { mentionedIn, placeName, type Target } from "./links";
 import { MentionedIn } from "./MentionedIn";
 import { PrivateChoice } from "./PassagePanel";
+import { dragPassage } from "./passages";
 import { TextEditor } from "./TextEditor";
 import { ReadText } from "./ReadText";
 import { recall, remember } from "./typed";
@@ -375,7 +376,7 @@ function EvidenceFor(props: Linked) {
   const item = (e: Evidence) => {
     const source = snap.sources.find((s) => s.id === e.source);
     return (
-      <li key={e.id}>
+      <li key={e.id} {...(source && dragPassage(e))}>
         <button onClick={() => props.onOpenPassage(e.source, e.start, e.coder)}>
           <q>{e.quote}</q>
           <small>
@@ -395,6 +396,7 @@ function EvidenceFor(props: Linked) {
           No passages yet. Select words in a source and choose “Add to interpretation”.
         </p>
       )}
+      {all.length > 0 && <p className="hint">Drag a passage into the text to quote it there.</p>}
       <ul className="passages">{all.map(item)}</ul>
     </>
   );

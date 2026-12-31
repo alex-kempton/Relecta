@@ -6,7 +6,7 @@ import { DecisionCard, KeptCard } from "./Decisions";
 import { FolderChoice } from "./Folders";
 import { mentionedIn, placeName } from "./links";
 import { MentionedIn } from "./MentionedIn";
-import { PASSAGE, type Passage } from "./passages";
+import { dragPassage } from "./passages";
 import { forgetAbout, recall, remember } from "./typed";
 
 interface Unsaved {
@@ -179,12 +179,7 @@ export function CodeView(props: {
           <li
             key={c.id}
             style={{ borderColor: snap.codes.find((x) => x.id === c.code)?.colour }}
-            draggable={snap.interpretations.length > 0}
-            onDragStart={(e) => {
-              const { source, start, end, quote } = c;
-              e.dataTransfer.setData(PASSAGE, JSON.stringify({ source, start, end, quote } satisfies Passage));
-              e.dataTransfer.effectAllowed = "copy";
-            }}
+            {...(snap.interpretations.length > 0 && dragPassage(c))}
           >
             <button onClick={() => props.onOpen(c.source, c.start)}>
               <q>{c.quote}</q>

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Interpretation, Source } from "./api";
-import { describe as describeTarget, findLinks, forElsewhere, mentionedIn, withoutLinks, writeLink } from "./links";
+import { describe as describeTarget, findLinks, forElsewhere, insertBlock, mentionedIn, quoteBlock, withoutLinks, writeLink } from "./links";
 
 const A = "1".repeat(64);
 const B = "2".repeat(64);
@@ -26,7 +26,8 @@ test("only links to things in the project count", () => {
 });
 
 test("a link to a passage mentions its source", () => {
-  const text = `Idea\n\n> two\n> ${writeLink("Interview", { kind: "passage", id: A, start: 45, end: 54 })}\n`;
+  const text = `Idea\n\n${quoteBlock({ quote: "two\nlines", start: 45, end: 54 }, source)}\n`;
+  expect(text).toBe(`Idea\n\n> two\n> lines\n> [Interview (1), p. 2](relecta:passage/${A}/45-54)\n`);
   expect(mentionedIn([writing(text)], "source", A)).toHaveLength(1);
   expect(mentionedIn([writing(text)], "code", A)).toHaveLength(0);
 });
@@ -36,6 +37,25 @@ test("links to missing things, or outside the text, are recognised", () => {
   expect(describeTarget({ kind: "code", id: A }, names)).toBeNull();
   expect(describeTarget({ kind: "passage", id: A, start: 90, end: 101 }, names)).toBeNull();
   expect(describeTarget({ kind: "passage", id: A, start: 3, end: 5 }, names)?.label).toBe("Interview [1], p. 1");
+});
+
+test("a quote lands after the paragraph it is dropped on, and writing continues below it", () => {
+  const put = (marked: string, above = false) => {
+    const text = marked.replace("|", "");
+    const { from, insert, cursor } = insertBlock(text, marked.indexOf("|"), above, "> Q");
+    const next = text.slice(0, from) + insert + text.slice(from);
+    return `${next.slice(0, cursor)}|${next.slice(cursor)}`;
+  };
+  expect(put("|")).toBe("> Q\n\n|");
+  expect(put("on|e")).toBe("one\n\n> Q\n\n|");
+  expect(put("one\n|")).toBe("one\n\n> Q\n\n|");
+  expect(put("one\n\n|")).toBe("one\n\n> Q\n\n|");
+  expect(put("o|ne\n\ntwo")).toBe("one\n\n> Q\n\n|\n\ntwo");
+  expect(put("o|ne\ntwo")).toBe("one\n\n> Q\n\n|\n\ntwo");
+  expect(put("> a|\n> b\n\ntwo")).toBe("> a\n> b\n\n> Q\n\n|\n\ntwo");
+  // Above everything.
+  expect(put("o|ne\n\ntwo", true)).toBe("> Q\n\n|one\n\ntwo");
+  expect(put("|", true)).toBe("> Q\n\n|");
 });
 
 test("copied text has names and quotes instead of how links are stored", () => {

@@ -203,6 +203,7 @@ main.split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minma
 .title-field textarea:hover:not(:disabled) { border-color: var(--line); }
 /* A page to write on: its words begin right below those of the title. */
 .text-editor { position: relative; flex: none; min-height: max(240px, 42vh); margin-inline: -20px; overflow: hidden; display: grid; cursor: text; }
+.drop-line { position: absolute; z-index: 1; left: 14px; right: 14px; height: 3px; border-radius: 2px; background: #3f8f83; pointer-events: none; }
 .text-editor .cm-editor { min-width: 0; outline: none; }
 .text-editor .cm-scroller { font: 17px/1.65 var(--read); }
 .text-editor .cm-content { padding: 6px 0 18px; }
@@ -338,6 +339,9 @@ aside .interpreted li { display: grid; grid-template-columns: minmax(0, 1fr); ga
 .code-view .code-name { font-size: 20px; font-weight: 600; }
 .passages { display: grid; gap: 14px; }
 .passages li { border-left: 3px solid; }
+/* Or holding a finger on it would select its words, which ends the dragging at once. */
+.passages li[draggable="true"] { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.passages li[draggable="true"] button:first-child { cursor: inherit; }
 .passages button { display: block; width: 100%; text-align: left; white-space: normal; border: 0; border-radius: 0; padding: 2px 14px; }
 .passages button:hover q { text-decoration: underline; }
 .passages q { display: block; font: 16px/1.6 var(--read); white-space: pre-line; }
