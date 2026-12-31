@@ -427,6 +427,7 @@ export function App() {
               current={(note && note.id) || (source && source.id) || null}
               run={run}
               onSnap={setSnap}
+              chooseOnly={!home.can_share}
               onFiles={addFiles}
               onAddNote={addNote}
               onOpenDraft={(id) => go({ kind: "note", id })}

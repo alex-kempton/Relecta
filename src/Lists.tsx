@@ -15,6 +15,8 @@ export function Sources(props: {
   current: string | null;
   run: Run;
   onSnap: (snap: Snapshot) => void;
+  /** Whether this is an iPad, where files can only be chosen. */
+  chooseOnly: boolean;
   onFiles: (files: File[]) => void;
   onAddNote: () => void;
   onOpenDraft: (id: string) => void;
@@ -33,7 +35,7 @@ export function Sources(props: {
         </Menu>
       </div>
       <div className="zone" ref={zone}>
-        <DropZone onFiles={props.onFiles} />
+        <DropZone chooseOnly={props.chooseOnly} onFiles={props.onFiles} />
       </div>
       {snap.drafts.length > 0 && (
         <ul className="drafts" aria-label="Unfinished field notes">
