@@ -45,7 +45,9 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. It w
   colleagues see "private interpretation". The folders themselves are shared, with their names.
 - What an AI assistant suggests, until you accept it.
 
-Everything else stays there too until you press Share. Relecta contacts no server and has no accounts. There are two
+Everything else stays there too until you press Share. Relecta has no accounts and no server of its own.
+The version from the Releases page asks GitHub whether there is [a newer one](#updates). GitHub then sees your
+computer's internet address, but nothing about you or your projects, and you can turn it off. There are two
 more ways in which something can leave your computer, if you turn them on: an [AI assistant](#using-an-ai-assistant),
 and [your own second device](#on-your-computer-and-your-ipad).
 
@@ -143,6 +145,10 @@ near each other, without the internet or a cloud.
 For Mac and Linux, get it from [Releases](../../releases), which also says how to open it the first time. It has not been
 verified by Apple, so macOS warns about it. For iPad, build it yourself as described below.
 
+<a id="updates"></a>**Updates.** When it opens, Relecta looks whether there is a newer version, and says so on the start screen. It only installs
+it when you press *Update and restart*, and only if it is signed with Relecta's key. On Ubuntu and Debian it asks for your password.
+Turn looking off, or do it yourself, under *About Relecta*. An iPad app, or one you built yourself, never looks.
+
 ## Run it from the code
 
 Relecta runs on Linux, Mac and iPad from the same code. You need
@@ -204,8 +210,19 @@ xvfb-run -s "-screen 0 1400x1200x24" npm run e2e
 
 Every change to `main` is built and tested on Linux, Mac and an iPad simulator.
 
+**Before the first release**, make the key that updates are signed with, on your own computer and outside this folder:
+
+```sh
+npm run tauri signer generate -- -w ~/relecta-updates.key
+```
+
+On GitHub, under *Settings*, *Secrets and variables*, *Actions*, add the contents of `relecta-updates.key` as the secret
+`RELECTA_SIGNING_KEY`, its password as the secret `RELECTA_SIGNING_PASSWORD`, and the contents of `relecta-updates.key.pub`
+as the **variable** `RELECTA_UPDATE_KEY`. Keep the key and password somewhere safe too, and never in this repository.
+**Without them, nobody's Relecta can update itself any more**, and whoever else has them can make updates that it trusts.
+
 To release a version, change it in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, run `npm install`
-and `cargo check`, and push. Once all builds have passed, push a tag such as `v0.0.1`. GitHub then builds the downloads
+and `cargo check`, and push. Once all builds have passed, push a tag such as `v0.0.2`. GitHub then builds the downloads
 and puts them on the Releases page.
 
 Claude Code reviews its work for security, privacy and quality before it pushes, as described in

@@ -3,6 +3,8 @@
 #[cfg(desktop)]
 mod assistant;
 mod nearby;
+#[cfg(desktop)]
+mod updates;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -89,6 +91,13 @@ fn can_share() -> bool {
     !(cfg!(mobile) || (cfg!(debug_assertions) && std::env::var_os("RELECTA_LIKE_IPAD").is_some()))
 }
 
+fn updates_possible() -> bool {
+    #[cfg(desktop)]
+    return updates::possible();
+    #[cfg(mobile)]
+    false
+}
+
 fn data_dir(handle: &AppHandle) -> Reply<PathBuf> {
     handle.path().app_data_dir().map_err(|_| failure("Could not find where to keep projects."))
 }
@@ -140,6 +149,8 @@ struct Kept {
 struct Home {
     projects: Vec<Kept>,
     can_share: bool,
+    /// Whether Relecta can look for new versions of itself.
+    updates: bool,
     /// Names of backups that can be restored without choosing a file.
     backups: Vec<String>,
 }
@@ -185,7 +196,7 @@ fn home(handle: AppHandle) -> Reply<Home> {
         }
         backups.sort();
     }
-    Ok(Home { projects, can_share: can_share(), backups })
+    Ok(Home { projects, updates: updates_possible(), can_share: can_share(), backups })
 }
 
 /// Delete Relecta's own copy of a project. Never one from an earlier version.
@@ -629,6 +640,8 @@ pub fn run() {
     } else {
         builder
     };
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(updates::Found::default());
     #[cfg(target_os = "ios")]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
@@ -702,7 +715,11 @@ pub fn run() {
             #[cfg(desktop)]
             assistant::allow_assistant,
             #[cfg(desktop)]
-            assistant::stop_assistant
+            assistant::stop_assistant,
+            #[cfg(desktop)]
+            updates::find_update,
+            #[cfg(desktop)]
+            updates::install_update
         ])
         .run(tauri::generate_context!())
         .expect("could not start Relecta");

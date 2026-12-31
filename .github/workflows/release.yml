@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# For the app to look for new versions. The key is the public one, which may be known.
+env:
+  RELECTA_UPDATES_FROM: ${{ github.server_url }}/${{ github.repository }}/releases
+  RELECTA_UPDATE_KEY: ${{ vars.RELECTA_UPDATE_KEY }}
+
 jobs:
   linux:
     # The oldest there is, because the app doesn't run on systems older than this.
@@ -19,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - name: There is a key for updates
+        run: test -n "$RELECTA_UPDATE_KEY" || { echo "Set RELECTA_UPDATE_KEY first, as the README describes."; exit 1; }
       - run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb
@@ -53,7 +60,6 @@ jobs:
       - run: |
           mkdir downloads
           cp target/universal-apple-darwin/release/bundle/dmg/*.dmg downloads/
-          ls -l downloads
       - name: It is whole, for both kinds of Mac, starts and stays open
         run: |
           hdiutil attach downloads/*.dmg -mountpoint /tmp/relecta -nobrowse
@@ -64,6 +70,11 @@ jobs:
           /tmp/Relecta.app/Contents/MacOS/relecta &
           sleep 15
           kill -0 $!
+      - name: The same app, as an update
+        run: |
+          name=$(basename downloads/*.dmg .dmg)
+          COPYFILE_DISABLE=1 tar -C /tmp -czf "downloads/$name.app.tar.gz" Relecta.app
+          ls -l downloads
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: downloads, if-no-files-found: error }
 
@@ -78,10 +89,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: downloads, merge-multiple: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Only here, so that nothing that is used for building can get at the secret key.
+      - run: npm ci --ignore-scripts
+      - name: Sign the updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.RELECTA_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.RELECTA_SIGNING_PASSWORD }}
+        run: |
+          node scripts/sign-updates.mjs downloads "$RELECTA_UPDATES_FROM/download/$GITHUB_REF_NAME"
+          rm downloads/*.sig
       - env:
           GH_TOKEN: ${{ github.token }}
+        # Not as a pre-release: the app only finds the one that GitHub calls the latest.
         run: |
           (cd downloads && sha256sum * | tee ../SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "Relecta ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md \
             downloads/* SHA256SUMS.txt

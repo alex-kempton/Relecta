@@ -24,7 +24,8 @@ test where possible, before calling it one.
   path, but don't write those into any file.
 - Private interpretations, their titles, unfinished field notes and unshared work never
   reach the shared folder, not through links, notes, history, errors or temporary files.
-- Relecta contacts no servers. Nothing sensitive goes into logs.
+- Relecta contacts no servers, except GitHub to look for and fetch a new version, which
+  can be turned off and says nothing about the user. Nothing sensitive goes into logs.
 - What the interface and README promise about privacy is still true.
 
 ## Quality

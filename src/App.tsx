@@ -24,6 +24,7 @@ import { SourceMenu } from "./SourceMenu";
 import { suggested, Suggestions } from "./Suggestions";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import { flushTyped, loadTyped } from "./typed";
+import { useUpdates } from "./updates";
 import { changes, Dialog, Menu, today, when } from "./ui";
 import { Join, Welcome } from "./Welcome";
 
@@ -81,6 +82,8 @@ export function App() {
       return undefined;
     }
   }, []);
+
+  const updates = useUpdates(home?.updates ?? false, run);
 
   const latest = useRef<Snapshot | null>(null);
   /** Never goes back to an older snapshot, whichever arrives last. */
@@ -256,7 +259,7 @@ export function App() {
     return (
       <>
         {alert}
-        <Welcome run={run} home={home} onChanged={refreshHome} onOpen={(next) => void run(loadTyped).then(() => setSnap(next))} />
+        <Welcome run={run} home={home} updates={updates} onChanged={refreshHome} onOpen={(next) => void run(loadTyped).then(() => setSnap(next))} />
       </>
     );
   }
@@ -604,7 +607,7 @@ export function App() {
       <DropZone large hidden={!dragging} onFiles={addFiles} />
 
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
-      {dialog === "about" && <About onClose={() => setDialog(null)} />}
+      {dialog === "about" && <About updates={updates} open onClose={() => setDialog(null)} />}
       {dialog === "assistant" && (
         <AssistantDialog access={access} onAccess={setAccess} onClose={() => setDialog(null)} />
       )}

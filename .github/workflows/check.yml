@@ -47,6 +47,8 @@ jobs:
           target/debug/bundle/macos/Relecta.app/Contents/MacOS/relecta &
           sleep 15
           kill -0 $!
+      - name: A newer version can replace it
+        run: scripts/try-update.sh target/debug/bundle/macos/Relecta.app
 
   ipad:
     runs-on: macos-15

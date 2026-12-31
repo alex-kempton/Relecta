@@ -13,5 +13,8 @@ open it once. Then open *System Settings*, *Privacy & Security*, scroll down, an
 
 **An AppImage** has to be allowed to run first: `chmod +x Relecta*.AppImage`.
 
-Relecta doesn't update itself. Everyone who shares a project should use the same version. There is no download for
-iPad; the README says how to put it on your own.
+**From version 0.0.2 on, Relecta updates itself**: when it opens, it says so if there is a newer version, and installs it if you
+want. You only need the other files, which it uses for that, if you want to check something. To update from 0.0.1, download the new version here.
+
+Everyone who shares a project should use the same version. There is no download for iPad; the README says how to put it on
+your own.

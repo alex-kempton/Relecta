@@ -3,6 +3,7 @@ import { About } from "./About";
 import type { Run } from "./App";
 import { api, type Home, type Kept, type Snapshot } from "./api";
 import { describe, lastSynced, Nearby, useNearby } from "./Nearby";
+import type { Updates } from "./updates";
 import { Dialog, FolderAdvice, PathField } from "./ui";
 
 /** Where earlier versions of Relecta remembered projects. They stay as they are. */
@@ -25,17 +26,20 @@ const TABS: Record<Mode, string> = {
 export function Welcome(props: {
   run: Run;
   home: Home;
+  updates: Updates | null;
   onChanged: () => void;
   onOpen: (snap: Snapshot) => void;
 }) {
-  const { run, home } = props;
+  const { run, home, updates } = props;
   const [removing, setRemoving] = useState<Kept | null>(null);
   const [mode, setMode] = useState<Mode>("open");
   const [name, setName] = useState("");
   const [coder, setCoder] = useState("");
   const [folder, setFolder] = useState("");
   const [backup, setBackup] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  // Relecta starts anew after an update, so nothing may be opened meanwhile.
+  const busy = working || (updates !== null && updates.installing !== null);
   const [about, setAbout] = useState(false);
   const [other, look] = useNearby(props.onChanged);
 
@@ -66,6 +70,21 @@ export function Welcome(props: {
         <strong>Use Relecta at your own risk.</strong> It is in a very early phase of development and not ready for
         production use yet, and it comes without any warranty. Don’t rely on it as the only copy of your data.
       </p>
+      {updates && typeof updates.found === "object" && (
+        <div id="update" role="status">
+          <p>
+            <strong>Relecta {updates.found.version} is available.</strong> Your projects stay as they are. Everyone who
+            shares a project should use the same version, so tell your colleagues too.
+          </p>
+          <button className="primary" disabled={busy} onClick={updates.install}>
+            {updates.installing === null
+              ? "Update and restart"
+              : updates.installing < 100
+                ? `Downloading… ${updates.installing}%`
+                : "Installing…"}
+          </button>
+        </div>
+      )}
       <div className="tabs pages-of" role="tablist">
         {tabs.map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>
@@ -198,7 +217,7 @@ export function Welcome(props: {
       <button className="quiet" id="about" onClick={() => setAbout(true)}>
         About Relecta
       </button>
-      {about && <About onClose={() => setAbout(false)} />}
+      {about && <About updates={updates} onClose={() => setAbout(false)} />}
     </div>
   );
 }

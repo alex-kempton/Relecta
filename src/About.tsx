@@ -3,9 +3,11 @@ import terms from "../ADDITIONAL-TERMS.md?raw";
 import licence from "../LICENSE?raw";
 import { version } from "../package.json";
 import { Dialog } from "./ui";
+import type { Updates } from "./updates";
 
 /** The legal notices that the licence asks for. */
-export function About(props: { onClose: () => void }) {
+export function About(props: { updates: Updates | null; open?: boolean; onClose: () => void }) {
+  const { updates } = props;
   /** By others. A long list, so only loaded when someone looks. */
   const [notices, setNotices] = useState("");
   const load = async () => {
@@ -27,6 +29,30 @@ export function About(props: { onClose: () => void }) {
         with a few additional terms: a changed version has to say “Based on Relecta” and be clearly marked as
         different. The licence gives no right to call it Relecta.
       </p>
+      {updates && (
+        <section id="updates">
+          <label>
+            <input type="checkbox" checked={updates.auto} onChange={(e) => updates.setAuto(e.target.checked)} />
+            Look for new versions when Relecta opens
+          </label>
+          <small>
+            This asks GitHub, which then sees this computer’s internet address, but nothing about you or your
+            projects. A new version is only installed when you choose to.
+          </small>
+          <div className="row">
+            <button onClick={updates.look} disabled={updates.found === "looking" || updates.installing !== null}>
+              Look now
+            </button>
+            <span role="status">
+              {updates.found === "looking" && "Looking…"}
+              {updates.found === "newest" && "You have the newest version."}
+              {updates.found === "failed" && "Couldn’t look. Is there an internet connection?"}
+              {typeof updates.found === "object" &&
+                `Relecta ${updates.found.version} is available. ${props.open ? "Close the project to update from the start screen." : "You can update from the start screen."}`}
+            </span>
+          </div>
+        </section>
+      )}
       <details id="additional-terms">
         <summary>Additional terms</summary>
         <pre>{terms}</pre>

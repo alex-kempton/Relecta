@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 export interface Coder {
   id: string;
@@ -198,6 +198,8 @@ export interface Kept {
 export interface Home {
   projects: Kept[];
   can_share: boolean;
+  /** Whether Relecta can look for new versions of itself. */
+  updates: boolean;
   /** Backups that can be restored without choosing a file, on iPad. */
   backups: string[];
 }
@@ -239,6 +241,14 @@ export function problem(e: unknown): string {
 
 export const api = {
   home: () => invoke<Home>("home"),
+  /** A version newer than this one, if there is any. */
+  findUpdate: () => invoke<string | null>("find_update"),
+  /** Install what `findUpdate` found, and start it. */
+  installUpdate: (onProgress: (percent: number) => void) => {
+    const progress = new Channel<number>();
+    progress.onmessage = onProgress;
+    return invoke<void>("install_update", { progress });
+  },
   removeProject: (path: string) => invoke<void>("remove_project", { path }),
   createProject: (name: string, coder: string) => invoke<Snapshot>("create_project", { name, coder }),
   openProject: (path: string) => invoke<Snapshot>("open_project", { path }),

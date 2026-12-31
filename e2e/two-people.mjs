@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +19,20 @@ import { pathToFileURL } from "node:url";
 const APP = resolve("target/debug/relecta");
 const shots = process.argv[2];
 const dir = mkdtempSync(join(tmpdir(), "relecta-e2e-"));
+// Where Ana's app looks for new versions. It finds an old one, well signed, that pretends to be new. The key that
+// signed it was thrown away.
+const UPDATE_KEY =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4RUUzRDk2MjE3QUIxQkUKUldTK3NYb2hsajN1S0o0Q2l3QXlVNFo0QWtlMW84YytkMmkzb2RVQkYyaS9kTDlZOVFGVjlFMUoK";
+const OLD_SIGNATURE =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTK3NYb2hsajN1S09DMnNUYUdoczJPMFJnVWEydmlpeTlJaVZMeGk1L2c1eXFkS1gzbUlneklDd2djc1UyNHV6a2RFTUhmV2JjVHFtYTBhK00vdHYySllDZnkxUGhVNndJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzMyOTkzCWZpbGU6b2xkCXZlcnNpb246OTguMC4wClJnVWpidWp5K0psYVVCSnQvRVZ5UmlNb3llZnM0b2R3cVdMTVhUZDRTWDk2aFpueFoydmZMWVFvL2ZqdVp2cHVVVTJSUTV4UmxIT1k5QWhoTktDeEFRPT0K";
+const asked = [];
+const updates = createServer((request, response) => {
+  asked.push(request.url);
+  if (request.url === "/new") return response.end("An old version");
+  const url = `http://${request.headers.host}/new`;
+  response.end(JSON.stringify({ version: "99.0.0", platforms: { "linux-x86_64": { url, signature: OLD_SIGNATURE } } }));
+});
+await new Promise((ready) => updates.listen(0, "127.0.0.1", ready));
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -394,7 +409,10 @@ try {
   writeFileSync(notes, makePdf([["Waiting room, 9 am.", "Caf\xe9 closed. P1 waves."]], { turned: true }), "latin1");
 
   const [ana, ben, cy] = await Promise.all([
-    Person.start("Ana", 4551),
+    Person.start("Ana", 4551, {
+      RELECTA_UPDATES_FROM: `http://127.0.0.1:${updates.address().port}`,
+      RELECTA_UPDATE_KEY: UPDATE_KEY,
+    }),
     Person.start("Ben", 4552),
     Person.start("Cy", 4553, { RELECTA_LIKE_IPAD: "1" }),
   ]);
@@ -410,11 +428,31 @@ try {
   await ana.click("#licence summary");
   await ana.find("#licence pre", "Disclaimer of Warranty");
   await ana.shot("1-about");
+  await ana.find("#updates [role=status]", "Relecta 99.0.0 is available");
   await ana.click("#licence summary");
   await ana.click("#notices summary");
   await ana.find("#notices pre", "react-dom");
   await ana.shot("1-notices");
+  await ana.click("#updates input");
   await ana.click("#about-close");
+  // A new version that isn't signed as it should be is never installed.
+  await ana.find("#update", "Relecta 99.0.0 is available");
+  await ana.shot("1-update");
+  await ana.click("#update button");
+  await ana.find("[role=alert]", "isn't signed as it should be");
+  await ana.click("[role=alert] button", "Dismiss");
+  assert.deepEqual(asked, ["/latest/download/latest.json", "/new"]);
+  // Turned off, it doesn't look any more.
+  await ana.call("POST", "/refresh", {});
+  await ana.find("#about");
+  await sleep(1000);
+  assert.equal(asked.length, 2);
+  assert.equal(await ana.run("return document.querySelector('#update')"), null);
+  // One that built Relecta themselves isn't asked anything.
+  await ben.click("#about");
+  await ben.find("#licence");
+  assert.equal(await ben.run("return document.querySelector('#updates')"), null);
+  await ben.click("#about-close");
   await ana.click("[role=tab]", "New project");
   await ana.field("Project name", "Patient experience");
   await ana.field("Your name", "Ana");
@@ -1303,5 +1341,6 @@ try {
   process.exitCode = 1;
 } finally {
   await Promise.all(people.map((p) => p.stop()));
+  updates.close();
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }
