@@ -99,7 +99,7 @@ field note `{"date":"2027-01-08","place":"The clinic"}`, where the place may be 
 
 `start` and `end` count **Unicode code points**, and `end` is exclusive, as before.
 The quoted words aren't repeated, so a participant's words are only in the PDF, its text and
-in whatever people write themselves.
+in whatever people write themselves, with the passages they drag into it.
 
 ### Interpretations
 
@@ -434,7 +434,8 @@ Private texts aren't on your other computer or iPad either. A backup file is the
   open the files.
 - **Sharing on iPad without a computer.** Needs only reading and creating files. If an iPad app can't
   open the whole folder, share files can be sent and opened one at a time.
-- **Withdrawing a participant.** Possible because quotes aren't repeated.
+- **Withdrawing a participant.** Possible because changes don't repeat the quoted words. Quotes
+  in the texts of interpretations would have to be found by their links and taken out too.
 
 A new kind of change, field or rule needs a higher `relecta` number. Older versions hold
 such files until they are updated; they never guess.
