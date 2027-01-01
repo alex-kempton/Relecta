@@ -27,6 +27,8 @@ export function Welcome(props: {
   run: Run;
   home: Home;
   updates: Updates | null;
+  /** Look for a new version now, and say what was found. */
+  onCheck: () => void;
   onChanged: () => void;
   onOpen: (snap: Snapshot) => void;
 }) {
@@ -217,7 +219,12 @@ export function Welcome(props: {
       <button className="quiet" id="about" onClick={() => setAbout(true)}>
         About Relecta
       </button>
-      {about && <About updates={updates} onClose={() => setAbout(false)} />}
+      {updates && (
+        <button className="quiet" id="check-updates" onClick={props.onCheck}>
+          Check for updates…
+        </button>
+      )}
+      {about && <About onClose={() => setAbout(false)} />}
     </div>
   );
 }

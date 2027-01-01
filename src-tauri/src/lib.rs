@@ -612,13 +612,21 @@ fn receive_pdfs(app: Shared) -> Reply<Option<Snapshot>> {
 /// This makes it close the window instead, which reminds of unshared changes.
 #[cfg(desktop)]
 fn menu(handle: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+    use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem};
     let menu = Menu::default(handle)?;
     if let Some(MenuItemKind::Submenu(first)) = menu.items()?.into_iter().next() {
         let count = first.items()?.len();
         if count > 0 {
             first.remove_at(count - 1)?;
             first.append(&MenuItem::with_id(handle, "quit", "Quit Relecta", true, Some("CmdOrCtrl+Q"))?)?;
+        }
+    }
+    // Linux has no such menu: there it is in the window.
+    for item in menu.items()? {
+        let MenuItemKind::Submenu(file) = item else { continue };
+        if updates::possible() && file.text()? == "File" {
+            let check = MenuItem::with_id(handle, "check-updates", "Check for Updates…", true, None::<&str>)?;
+            file.insert_items(&[&check, &PredefinedMenuItem::separator(handle)?], 0)?;
         }
     }
     Ok(menu)
@@ -645,11 +653,13 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = if cfg!(target_os = "macos") {
         builder.menu(menu).on_menu_event(|handle, event| {
-            if event.id().as_ref() == "quit" {
-                match handle.get_webview_window("main") {
+            match event.id().as_ref() {
+                "quit" => match handle.get_webview_window("main") {
                     Some(window) => drop(window.close()),
                     None => handle.exit(0),
-                }
+                },
+                "check-updates" => drop(tauri::Emitter::emit(handle, "check-updates", ())),
+                _ => {}
             }
         })
     } else {

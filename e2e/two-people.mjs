@@ -444,30 +444,33 @@ try {
   await ana.click("#licence summary");
   await ana.find("#licence pre", "Disclaimer of Warranty");
   await ana.shot("1-about");
-  await ana.find("#updates [role=status]", "Relecta 99.0.0 is available");
   await ana.click("#licence summary");
   await ana.click("#notices summary");
   await ana.find("#notices pre", "react-dom");
   await ana.shot("1-notices");
-  await ana.click("#updates input");
   await ana.click("#about-close");
+  await ana.click("#check-updates");
+  await ana.find("#updates [role=status]", "Relecta 99.0.0 is available");
+  await ana.shot("1-updates");
+  await ana.click("#updates input");
+  await ana.click("#updates-close");
   // A new version that isn't signed as it should be is never installed.
   await ana.find("#update", "Relecta 99.0.0 is available");
   await ana.shot("1-update");
   await ana.click("#update button");
   await ana.find("[role=alert]", "isn't signed as it should be");
   await ana.click("[role=alert] button", "Dismiss");
-  assert.deepEqual(asked, ["/latest/download/latest.json", "/new"]);
+  assert.deepEqual(asked, ["/latest/download/latest.json", "/latest/download/latest.json", "/new"]);
   // Turned off, it doesn't look any more.
   await ana.call("POST", "/refresh", {});
   await ana.find("#about");
   await sleep(1000);
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
   assert.equal(await ana.run("return document.querySelector('#update')"), null);
   // One that built Relecta themselves isn't asked anything.
   await ben.click("#about");
   await ben.find("#licence");
-  assert.equal(await ben.run("return document.querySelector('#updates')"), null);
+  assert.equal(await ben.run("return document.querySelector('#check-updates')"), null);
   await ben.click("#about-close");
   await ana.click("[role=tab]", "New project");
   await ana.field("Project name", "Patient experience");

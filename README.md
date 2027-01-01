@@ -151,7 +151,8 @@ verified by Apple, so macOS warns about it. For iPad, build it yourself as descr
 
 <a id="updates"></a>**Updates.** When it opens, Relecta looks whether there is a newer version, and says so on the start screen. It only installs
 it when you press *Update and restart*, and only if it is signed with Relecta's key. On Ubuntu and Debian it asks for your password.
-Turn looking off, or do it yourself, under *About Relecta*. An iPad app, or one you built yourself, never looks.
+To look yourself, or to turn looking off, choose *Check for updates…*: on a Mac in the *File* menu, and everywhere on the
+start screen or under *Project*. An iPad app, or one you built yourself, never looks.
 
 ## Run it from the code
 

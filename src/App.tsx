@@ -26,6 +26,7 @@ import { suggested, Suggestions } from "./Suggestions";
 import { Resizer, SideBarToggle, useSideBar } from "./SideBar";
 import { flushTyped, loadTyped } from "./typed";
 import { useUpdates } from "./updates";
+import { UpdatesDialog } from "./UpdatesDialog";
 import { changes, Dialog, Menu, today, when } from "./ui";
 import { Join, Welcome } from "./Welcome";
 
@@ -85,6 +86,20 @@ export function App() {
   }, []);
 
   const updates = useUpdates(home?.updates ?? false, run);
+  const [checking, setChecking] = useState(false);
+  const check = useRef(() => {});
+  useEffect(() => {
+    check.current = () => {
+      if (!updates) return;
+      setChecking(true);
+      if (updates.installing === null && updates.found !== "looking") updates.look();
+    };
+  });
+  // From the File menu, which only a Mac has.
+  useEffect(() => {
+    const listening = listen("check-updates", () => check.current());
+    return () => void listening.then((stop) => stop());
+  }, []);
 
   const latest = useRef<Snapshot | null>(null);
   /** Never goes back to an older snapshot, whichever arrives last. */
@@ -253,6 +268,9 @@ export function App() {
     return () => document.removeEventListener("keydown", search);
   }, [openList]);
 
+  const updatesWindow = updates && checking && (
+    <UpdatesDialog updates={updates} open={snap !== null} onClose={() => setChecking(false)} />
+  );
   const alert = error && (
     <div className="alert" role="alert">
       <span>{error}</span>
@@ -265,11 +283,12 @@ export function App() {
     return (
       <>
         {alert}
-        <Welcome run={run} home={home} updates={updates} onChanged={refreshHome} onOpen={(next) => void run(loadTyped).then(() => setSnap(next))} />
+        {updatesWindow}
+        <Welcome run={run} home={home} updates={updates} onCheck={() => check.current()} onChanged={refreshHome} onOpen={(next) => void run(loadTyped).then(() => setSnap(next))} />
       </>
     );
   }
-  if (!snap.me) return <>{alert}<Join snap={snap} run={run} onJoin={setSnap} /></>;
+  if (!snap.me) return <>{alert}{updatesWindow}<Join snap={snap} run={run} onJoin={setSnap} /></>;
 
   // Ignore a view whose item has gone (for example because a colleague deleted it).
   const source = view?.kind === "source" && snap.sources.find((s) => s.id === view.id);
@@ -294,6 +313,7 @@ export function App() {
     return (
       <>
         {alert}
+        {updatesWindow}
         <Importer
           key={now}
           file={files[now]!}
@@ -314,6 +334,7 @@ export function App() {
   return (
     <div className={list.open ? "app" : "app list-closed"} style={list.style}>
       {alert}
+      {updatesWindow}
       <header>
         <strong className="project-name">{snap.name}</strong>
         <label>
@@ -398,6 +419,11 @@ export function App() {
             <button onClick={() => go({ kind: "suggestions" })}>Rejected suggestions</button>
           )}
           <button onClick={() => close("project")}>Close project</button>
+          {updates && (
+            <button id="check-updates" onClick={() => check.current()}>
+              Check for updates…
+            </button>
+          )}
           <button id="about" onClick={() => setDialog("about")}>
             About Relecta
           </button>
@@ -626,7 +652,7 @@ export function App() {
       <DropZone large hidden={!dragging} onFiles={addFiles} />
 
       {dialog === "share" && <ShareDialog snap={snap} onSnap={setSnap} onClose={() => setDialog(null)} />}
-      {dialog === "about" && <About updates={updates} open onClose={() => setDialog(null)} />}
+      {dialog === "about" && <About onClose={() => setDialog(null)} />}
       {dialog === "assistant" && (
         <AssistantDialog access={access} onAccess={setAccess} onClose={() => setDialog(null)} />
       )}
