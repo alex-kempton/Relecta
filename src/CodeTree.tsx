@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Run } from "./App";
 import { api, type Code, type Coding, type Snapshot } from "./api";
 import { Foldered, NewFolder } from "./Folders";
+import { whoseNews } from "./news";
+import { NewDot } from "./NewsList";
 
 const COLOURS = ["#c2553d", "#2f7f79", "#b98a1d", "#5a6fb5", "#8a4f8f", "#5d8a3a", "#c06b8b", "#6b6257"];
 
@@ -36,7 +38,8 @@ export function CodeTree(props: {
   onOpen: (id: string) => void;
 }) {
   const [name, setName] = useState("");
-  const { codes } = props.snap;
+  const { codes, news } = props.snap;
+  const fresh = whoseNews(news.people);
   return (
     <section>
       <div className="section-head">
@@ -62,11 +65,17 @@ export function CodeTree(props: {
         />
         <button disabled={!name.trim()}>Add</button>
       </form>
-      <Foldered {...props} holds="codes" items={codes.filter((c) => c.parent === null)}>
+      <Foldered
+        {...props}
+        holds="codes"
+        items={codes.filter((c) => c.parent === null)}
+        isNew={(top) => flatten(codes, top).some(({ code }) => fresh.has(code.id))}
+      >
         {(top) =>
           flatten(codes, top).map(({ code, depth }) => (
             <button
               key={code.id}
+              className={fresh.has(code.id) ? "is-new" : undefined}
               style={{ marginLeft: depth * 16, width: `calc(100% - ${depth * 16}px)` }}
               aria-current={props.current === code.id ? "true" : undefined}
               onClick={() => props.onOpen(code.id)}
@@ -74,6 +83,7 @@ export function CodeTree(props: {
             >
               <span className="dot" style={{ background: code.colour }} />
               <span className="label">{code.name}</span>
+              {fresh.has(code.id) && <NewDot from={fresh.get(code.id)} />}
               <span className="tally">{props.codings.filter((c) => c.code === code.id).length}</span>
             </button>
           ))

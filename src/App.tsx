@@ -15,6 +15,7 @@ import { DropZone, useFileDrag } from "./DropZone";
 import { ExportDialog } from "./ExportDialog";
 import { Interpretations, Sources } from "./Lists";
 import { describe, lastSynced, SyncedDialog, useNearby } from "./Nearby";
+import { NewsList } from "./NewsList";
 import { NoteView } from "./NoteView";
 import { Reader } from "./Reader";
 import { Search } from "./Search";
@@ -183,9 +184,14 @@ export function App() {
     return () => void listening.then((stop) => stop());
   }, [close]);
 
+  const took = (next: Snapshot | undefined | null) => next && setSnap(next);
   /** Show something, and on narrow screens get the list out of the way. */
   const go = (next: View) => {
     setView(next);
+    // What is opened is no longer new. What was is still pointed out on its pages.
+    const opened = !next ? [] : next.kind === "source" ? [next.id, next.beside] : "id" in next ? [next.id] : [];
+    const fresh = latest.current?.news.people.flatMap((p) => p.items.map((i) => i.id)) ?? [];
+    for (const id of new Set(opened)) if (id && fresh.includes(id)) void run(() => api.see(id)).then(took);
     const both = next?.kind === "source" && next.beside !== undefined;
     if (window.innerWidth <= (both ? 1300 : 1000)) list.tuck();
   };
@@ -332,6 +338,18 @@ export function App() {
             Suggestions<span className="count">{suggested(snap)}</span>
           </button>
         )}
+        <NewsList
+          snap={snap}
+          onRead={() => void api.readNews().then(setSnap, () => {})}
+          onSeeAll={() => void run(api.seeAll).then(took)}
+          onOpen={({ kind, id, start }) => {
+            // Someone else's work may be all that is shown.
+            setCoder("");
+            if (kind === "source") openSource(id, start ?? undefined);
+            else if (kind === "interpretation") openInterpretation(id);
+            else go({ kind, id });
+          }}
+        />
         {waiting(snap) > 0 && (
           <button id="waiting" onClick={() => setDialog("waiting")}>
             To decide<span className="count">{waiting(snap)}</span>

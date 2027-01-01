@@ -296,6 +296,7 @@ impl Project {
             can_share_again: !self.lost_files()?.is_empty(),
             fingerprint: self.fingerprint.clone(),
             nearby: self.synced()?,
+            news: self.news()?,
         })
     }
 
@@ -1346,6 +1347,7 @@ impl Project {
                     }))
         });
         self.store.at_once(|| {
+            self.note_news(files.iter().flat_map(|(_, _, f)| &f.changes).map(|(id, change, _)| (*id, change)))?;
             for (id, text) in &found.texts {
                 self.store.add_text(*id, text)?;
             }

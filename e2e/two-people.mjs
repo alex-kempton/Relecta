@@ -986,6 +986,64 @@ try {
   // Once his app has taken it in.
   await ben.find("mark.bears", "Nobody looks up");
 
+  // What a colleague did is pointed out, until it was looked at.
+  for (const p of [ana, ben]) {
+    await p.click("#news");
+    await p.click("#see-all");
+    await p.find("body:not(:has(#news)):not(:has(.new-dot))");
+  }
+  await ben.open(".sources button", "Interview 1");
+  await ben.touchSelect("The staff were");
+  await ben.type("#pick-code", "Kindness\uE007");
+  await ben.find("mark[data-ids]", "The staff were");
+  await ben.open(".codes button", "Silence");
+  await ben.type("#definition", "Not being at risk");
+  await ben.click("#save-code:not(:disabled)");
+  await ben.find("#save-code:disabled");
+  await ben.share("First round on the clinic interviews");
+  await ana.open(".codes button", "Trust");
+  await ana.click(".sources .folder-name", "Round one");
+  await carry(ben, ana);
+  await ana.find("#news", "New from Ben");
+  await ana.find(".sources .folder-name:has(.new-dot)", "Round one");
+  await ana.click(".sources .folder-name", "Round one");
+  await ana.find(".codes .is-new", "Silence");
+  await ana.click("#news");
+  await ana.find(".news-people", "First round on the clinic interviews");
+  await ana.find(".news-people li", "definition changed");
+  await ana.shot("57-news");
+  await ana.click(".news-people button", "1 passage coded");
+  await ana.find(".news-bar", "Ben");
+  await ana.find("mark[data-ids]", "The staff were");
+  await ana.find(".sources:not(:has(.is-new))");
+  await ana.shot("58-news-page");
+  await ana.click(".codes button", "Silence");
+  await ana.find(".codes:not(:has([aria-current] .new-dot)) .is-new", "Kindness");
+  await ana.click(".codes button", "Kindness");
+  await ana.find("body:not(:has(#news)):not(:has(.new-dot))");
+  await ana.open(".sources button", "Interview 1");
+  await ana.find("mark[data-ids]", "The staff were");
+  assert(!(await ana.run("return Boolean(document.querySelector('.news-bar'))")));
+  // On a narrow screen too.
+  await ana.select("could ask questions");
+  await ana.type("#pick-code", "Safety\uE007");
+  await ana.find("mark[data-ids]", "could ask questions");
+  await ana.share("Have a look at this");
+  await carry(ana, ben);
+  await ben.click("#news");
+  await ben.find(".news-people", "Have a look at this");
+  assert(
+    await ben.run(
+      `const { left, right, bottom } = document.querySelector("#news + .menu-items").getBoundingClientRect();
+       return left >= 0 && right <= innerWidth && bottom <= innerHeight`,
+    ),
+  );
+  await ben.shot("59-news-narrow");
+  await ben.click(".news-people button", "Interview 1");
+  await ben.find(".news-bar", "Ana");
+  await ben.find("body:not(:has(#news))");
+  await ben.shot("60-news-page-narrow");
+
   // Everything is shared, so both see the same project check.
   const checks = [];
   for (const p of [ana, ben]) {

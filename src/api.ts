@@ -182,6 +182,28 @@ export interface Snapshot {
   latest: { name: string; at: string }[];
   can_share_again: boolean;
   fingerprint: string;
+  /** What colleagues did that wasn't looked at on this device yet. */
+  news: { people: NewsFrom[]; /** Codings and evidence. */ passages: string[] };
+}
+export interface NewsFrom {
+  person: string;
+  name: string;
+  at: string;
+  /** What they wrote when sharing. */
+  messages: string[];
+  joined: boolean;
+  items: NewsItem[];
+}
+export interface NewsItem {
+  kind: "source" | "interpretation" | "code";
+  id: string;
+  name: string;
+  /** Such as "3 passages coded". */
+  what: string;
+  /** It was deleted. */
+  gone: boolean;
+  /** Where the first newly coded passage starts. */
+  start: number | null;
 }
 export interface Kept {
   path: string;
@@ -296,6 +318,11 @@ export const api = {
   setPrivate: (id: string, isPrivate: boolean) =>
     invoke<Snapshot>("set_private", { id, private: isPrivate }),
   deleteInterpretation: (id: string) => invoke<Snapshot>("delete_interpretation", { id }),
+  /** This was opened, so what is new about it was seen. */
+  see: (item: string) => invoke<Snapshot>("see", { item }),
+  /** The list of what is new was read. */
+  readNews: () => invoke<Snapshot>("read_news"),
+  seeAll: () => invoke<Snapshot>("see_all"),
   addFolder: (name: string, holds: Holds) => invoke<[string, Snapshot]>("add_folder", { name, holds }),
   renameFolder: (id: string, name: string) => invoke<Snapshot>("rename_folder", { id, name }),
   /** What is in it stays. */

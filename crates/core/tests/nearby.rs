@@ -357,3 +357,29 @@ fn large_projects_compare_too() {
     ipad.listing().unwrap();
     println!("nothing new: {:?}", start.elapsed());
 }
+
+#[test]
+fn news_from_colleagues_is_new_on_the_ipad_too() {
+    let mut t = team();
+    let count = |p: &Project| p.snapshot().unwrap().news.people.iter().map(|n| n.items.len()).sum::<usize>();
+    t.ben.project.add_code("Before", RED, None).unwrap();
+    t.settle();
+    assert_eq!(count(&t.ana.project), 1);
+    // All of it is there from the start.
+    let mut ipad = ipad(&mut t);
+    assert!(ipad.snapshot().unwrap().news.people.is_empty());
+
+    let code = t.ben.project.add_code("Trust", RED, None).unwrap();
+    t.ana.project.add_code("Mine", RED, None).unwrap();
+    t.settle();
+    meet(&mut ipad, &mut t.ana.project);
+    let news = ipad.snapshot().unwrap().news;
+    assert_eq!((news.people.len(), news.people[0].name.as_str(), news.people[0].items.len()), (1, "Ben", 1));
+    assert_eq!(news.people[0].items[0].id, code);
+
+    // Each device remembers for itself what was looked at there, and they still agree.
+    let mut ipad = reopen(ipad);
+    ipad.see(code).unwrap();
+    assert_eq!((count(&ipad), count(&t.ana.project)), (0, 2));
+    assert_eq!(meet(&mut ipad, &mut t.ana.project), 0);
+}

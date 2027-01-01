@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Run } from "./App";
 import { api, type Folder, type Holds, type Snapshot } from "./api";
+import { NewDot } from "./NewsList";
 import { Dialog } from "./ui";
 
 interface Common {
@@ -34,6 +35,8 @@ export function Foldered<T extends Item>(props: Common & {
   held?: boolean;
   /** Something else that can be dropped on what is in a folder, so that holding it there opens the folder. */
   opensFor?: string;
+  /** Whether a colleague did something new to it. A closed folder says so too. */
+  isNew: (item: T) => boolean;
   children: (item: T) => ReactNode;
 }) {
   const { snap, holds, run, onSnap, items } = props;
@@ -113,6 +116,7 @@ export function Foldered<T extends Item>(props: Common & {
               <div className="folder-head">
                 <button className="folder-name" aria-expanded={open} title={folder.name} onClick={() => toggle(folder.id)}>
                   <span className="label">{folder.name}</span>
+                  {!open && inside.some(props.isNew) && <NewDot />}
                   <span className="tally">{inside.length}</span>
                 </button>
                 <button

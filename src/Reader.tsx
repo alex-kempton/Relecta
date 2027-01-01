@@ -8,6 +8,7 @@ import { selectByMouse } from "./dragging";
 import { MentionedIn } from "./MentionedIn";
 import { PassagePanel, type Passage } from "./PassagePanel";
 import { toCodePoints, toUtf16 } from "./offsets";
+import { bars, names, newPassages, type Bar } from "./news";
 import { dress, PagesFooter, PdfPages, selectedOn, usePdf, type Layer } from "./PdfPages";
 import { Resizer, type SideBar } from "./SideBar";
 import { Decide } from "./Suggestions";
@@ -63,6 +64,33 @@ function selected(body: HTMLElement | null, text: string, sheets: Map<number, Sh
   };
 }
 
+/** Lines beside what colleagues marked since one last looked, with their names. */
+function beside({ box }: Layer, fresh: Map<string, string>) {
+  box.querySelectorAll(".news-bar").forEach((bar) => bar.remove());
+  if (!fresh.size) return;
+  const page = box.getBoundingClientRect();
+  const passages = new Map<string, Bar>();
+  for (const mark of box.querySelectorAll<HTMLElement>("mark[data-ids]")) {
+    const place = mark.getBoundingClientRect();
+    const [top, bottom] = [place.top - page.top, place.bottom - page.top];
+    for (const id of mark.dataset.ids!.split(" ")) {
+      const who = fresh.get(id);
+      const sofar = passages.get(id);
+      if (!who) continue;
+      passages.set(id, { top: Math.min(top, sofar?.top ?? top), bottom: Math.max(bottom, sofar?.bottom ?? bottom), who: [who] });
+    }
+  }
+  for (const { top, bottom, who } of bars([...passages.values()], 18)) {
+    const bar = document.createElement("div");
+    bar.className = "news-bar";
+    // In parts of the page, so that it still fits when zooming.
+    bar.style.top = `${(top / page.height) * 100}%`;
+    bar.style.height = `${((bottom - top) / page.height) * 100}%`;
+    bar.append(names(who));
+    box.append(bar);
+  }
+}
+
 export function Reader(props: {
   source: Source;
   at?: number;
@@ -104,6 +132,12 @@ export function Reader(props: {
   const [touched, setTouched] = useState<Picked | null>(null);
   // Selected something that isn't in the text, such as a header.
   const [unknown, setUnknown] = useState(false);
+  // Who marked what was new when this was opened, or arrived since. It stays until one leaves.
+  const [fresh, setFresh] = useState(() => new Map(newPassages(snap, source.id)));
+  useEffect(() => {
+    const more = newPassages(snap, source.id).filter(([id]) => !fresh.has(id));
+    if (more.length) setFresh(new Map([...fresh, ...more]));
+  }, [snap, source.id, fresh]);
   const pointer = useRef("mouse");
   const body = useRef<HTMLDivElement>(null);
 
@@ -229,10 +263,11 @@ export function Reader(props: {
           return mark;
         },
       );
+      beside(layer, fresh);
       press();
       reach();
     },
-    [text, spans, starts, colours, focus, focused, press, reach],
+    [text, spans, starts, colours, fresh, focus, focused, press, reach],
   );
 
   const ready = text !== null;

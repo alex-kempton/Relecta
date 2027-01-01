@@ -325,6 +325,9 @@ lock                       makes sure that only one window uses the project
 - What was typed but not added or saved yet is kept in the settings, and in backups. It is never shared.
 - What an AI assistant suggests is in two tables of their own, `suggested` and `proposed`, with what was
   rejected. They aren't changes, so they are never shared, but they are in backups. See [An AI assistant](#an-ai-assistant).
+- Which of colleagues' changes weren't looked at yet is in a table of its own, `unseen`. That isn't a change either, so
+  nobody learns what someone has looked at, and each of one's devices remembers it for itself. Nothing is new in a
+  project that was just joined, copied from another device or restored.
 - What is deleted or unlinked before it was ever shared is removed, with everything about it, instead
   of being shared as deleted. After deleting an interpretation or field note, the daily copies are renewed too.
   Only a code that others were once placed under is still marked as deleted.

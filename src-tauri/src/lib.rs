@@ -447,6 +447,21 @@ fn put_in_folder(app: Shared, item: Id, folder: Option<Id>) -> Reply<Snapshot> {
 }
 
 #[tauri::command(async)]
+fn see(app: Shared, item: Id) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.see(item))?.1)
+}
+
+#[tauri::command(async)]
+fn read_news(app: Shared) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.read_news())?.1)
+}
+
+#[tauri::command(async)]
+fn see_all(app: Shared) -> Reply<Snapshot> {
+    Ok(lock(&app).change(|p| p.see_all())?.1)
+}
+
+#[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 fn add_evidence(
     app: Shared,
@@ -685,6 +700,9 @@ pub fn run() {
             rename_folder,
             delete_folder,
             put_in_folder,
+            see,
+            read_news,
+            see_all,
             add_evidence,
             remove_evidence,
             add_note,

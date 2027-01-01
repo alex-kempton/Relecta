@@ -459,7 +459,12 @@ impl Project {
         }));
         let texts: Vec<(Id, String)> =
             pack.texts.into_iter().map(|t| (Id::of(t.as_bytes()), t)).filter(|(id, _)| wanted.contains(id)).collect();
+        // While a copy is being filled for the first time, nothing in it is news.
+        let filled = noted(&self.store.db)?.is_some();
         self.store.at_once(|| {
+            if filled {
+                self.note_news(arrived.iter().map(|(id, change, ..)| (*id, change)))?;
+            }
             texts.iter().try_for_each(|(id, text)| self.store.add_text(*id, text))?;
             for (id, _, line, shared) in &arrived {
                 let sql = "INSERT OR IGNORE INTO changes VALUES (?1, ?2, ?3, ?3, NULL)";

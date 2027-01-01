@@ -223,6 +223,8 @@ pub struct Snapshot {
     pub fingerprint: String,
     /// When this was last the same on one's other device, if it ever was.
     pub nearby: Option<crate::nearby::Synced>,
+    /// What colleagues did that wasn't looked at on this device yet.
+    pub news: crate::news::News,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

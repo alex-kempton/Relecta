@@ -10,7 +10,7 @@ use crate::change::{time_text, FORMAT, OLDEST};
 use crate::error::{msg, Error, Result};
 use crate::folder::place;
 use crate::id::{random_name, Id};
-use crate::{nearby, suggest};
+use crate::{nearby, news, suggest};
 
 const DATABASE: &str = "project.db";
 const COPIES: &str = "copies";
@@ -67,6 +67,7 @@ impl Store {
         store.db.execute_batch(TABLES)?;
         store.db.execute_batch(suggest::TABLES)?;
         store.db.execute_batch(nearby::TABLES)?;
+        store.db.execute_batch(news::TABLES)?;
         store.set("format", &FORMAT.to_string())?;
         Ok(store)
     }
@@ -90,6 +91,7 @@ impl Store {
         store.set("format", &FORMAT.to_string())?;
         store.db.execute_batch(suggest::TABLES)?;
         store.db.execute_batch(nearby::TABLES)?;
+        store.db.execute_batch(news::TABLES)?;
         Ok(store)
     }
 
@@ -203,6 +205,7 @@ impl Store {
 
     pub fn remove(&self, id: Id) -> Result<()> {
         self.note_taken(id)?;
+        self.is_seen(id)?;
         for table in ["changes", "private"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id.to_string()])?;
         }

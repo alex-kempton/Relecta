@@ -24,6 +24,9 @@ An app for Mac, Linux and iPad for interpreting qualitative texts together. It w
   "Share" when you are ready; colleagues' work arrives by itself. Everyone's coding is
   kept separately. If two people change the same thing, both versions are kept and
   you decide between them whenever you like.
+- **See what is new from colleagues.** "New from Ben" appears at the top, with a list of what was worked on.
+  In the lists, a dot marks what you haven't opened since, and on the page a line with a name marks new passages.
+  Opening something marks it as seen. Nobody else can see what you have looked at.
 - **Search** all sources, field notes, interpretations and codes at once, and go straight to the
   words. This happens on your computer.
 - **Export to Word**: the interpretations you choose, with the passages behind them, and your codes.

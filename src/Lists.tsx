@@ -4,6 +4,8 @@ import { api, type Coding, type Snapshot } from "./api";
 import { DropZone } from "./DropZone";
 import { Foldered, NewFolder } from "./Folders";
 import { HINT } from "./interpret";
+import { whoseNews } from "./news";
+import { NewDot } from "./NewsList";
 import { draggedPassage, PASSAGE } from "./passages";
 import { day, Menu } from "./ui";
 
@@ -24,6 +26,7 @@ export function Sources(props: {
 }) {
   const { snap, current } = props;
   const zone = useRef<HTMLDivElement>(null);
+  const fresh = whoseNews(snap.news.people);
   return (
     <section>
       <div className="section-head">
@@ -51,16 +54,18 @@ export function Sources(props: {
           ))}
         </ul>
       )}
-      <Foldered {...props} holds="sources" held items={snap.sources}>
+      <Foldered {...props} holds="sources" held items={snap.sources} isNew={(s) => fresh.has(s.id)}>
         {(s) => (
           <button
             data-source={s.id}
+            className={fresh.has(s.id) ? "is-new" : undefined}
             title={s.note ? `${s.title}, field note of ${day(s.note.date)}` : s.title}
             aria-current={current === s.id ? "true" : undefined}
             onClick={() => props.onOpen(s.id)}
           >
             <span className="label">{s.title}</span>
             {s.note && <span className="tag">field note</span>}
+            {fresh.has(s.id) && <NewDot from={fresh.get(s.id)} />}
             <span className="tally">{props.codings.filter((c) => c.source === s.id).length}</span>
           </button>
         )}
@@ -80,6 +85,7 @@ export function Interpretations(props: {
   onOpen: (id: string) => void;
 }) {
   const { snap, run, onSnap } = props;
+  const fresh = whoseNews(snap.news.people);
   /** What a passage is held over, and what one was just added to. */
   const [over, setOver] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
@@ -109,10 +115,10 @@ export function Interpretations(props: {
           +
         </button>
       </div>
-      <Foldered {...props} holds="interpretations" opensFor={PASSAGE} items={snap.interpretations}>
+      <Foldered {...props} holds="interpretations" opensFor={PASSAGE} items={snap.interpretations} isNew={(i) => fresh.has(i.id)}>
         {(i) => (
           <button
-            className={over === i.id ? "receiving" : undefined}
+            className={`${over === i.id ? "receiving" : ""} ${fresh.has(i.id) ? "is-new" : ""}`.trim() || undefined}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(PASSAGE)) return;
               e.preventDefault();
@@ -135,6 +141,7 @@ export function Interpretations(props: {
             ) : (
               snap.private.includes(i.id) && <span className="tag">private</span>
             )}
+            {fresh.has(i.id) && <NewDot from={fresh.get(i.id)} />}
           </button>
         )}
       </Foldered>

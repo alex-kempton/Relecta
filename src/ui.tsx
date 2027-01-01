@@ -22,8 +22,19 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
 }
 
 /** A button that shows a few more, for what isn't needed all the time. */
-export function Menu(props: { id: string; label: ReactNode; name?: string; children: ReactNode }) {
+export function Menu(props: {
+  id: string;
+  label: ReactNode;
+  name?: string;
+  children: ReactNode;
+  onClosed?: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  const closed = useRef(props.onClosed);
+  useEffect(() => {
+    closed.current = props.onClosed;
+  });
+  useEffect(() => (open ? () => closed.current?.() : undefined), [open]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
