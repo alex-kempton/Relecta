@@ -643,3 +643,26 @@ fn files_are_sealed_as_documented() {
     let trailer: Value = serde_json::from_str(lines.last().unwrap()).unwrap();
     assert_eq!(trailer, json!({"changes": lines.len() - 2, "sha256": Id::of(body.as_bytes())}));
 }
+
+#[test]
+fn many_deletions_do_not_hold_everything_up() {
+    let mut s = scene();
+    let code = |n| format!(r##""change":"add-code","name":"C{n}","definition":"","colour":"#aa3333","parent":null"##);
+    let codes: Vec<String> = (0..4_000).map(|n| s.line(&code(n))).collect();
+    s.push(&codes);
+    s.t.ana.receive();
+    s.t.ana.project.see_all().unwrap();
+    let gone: Vec<String> = codes
+        .iter()
+        .map(|line| Id::of(line.as_bytes()))
+        .map(|c| s.line(&format!(r#""change":"delete-code","code":"{c}","replaces":{{"name":["{c}"],"definition":["{c}"],"colour":["{c}"],"parent":["{c}"]}}"#)))
+        .collect();
+    s.push(&gone);
+    s.t.ana.receive();
+    let start = std::time::Instant::now();
+    let news = s.t.ana.snap().news;
+    let took = start.elapsed();
+    assert_eq!(news.people[0].items.len(), 4_000);
+    assert!(news.people[0].items.iter().any(|i| i.name == "C17" && i.gone));
+    assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+}

@@ -176,14 +176,23 @@ impl Project {
         }
     }
 
-    /// The last name that something deleted had.
-    fn last_name(&self, item: Id) -> String {
-        let named = self.known.usable().filter(|(id, c)| *id == item || c.edits().is_some_and(|(of, _)| of == item));
-        let names = named.filter_map(|(_, c)| c.value(Field::Name).or_else(|| c.value(Field::Title)));
-        match names.last() {
-            Some(Value::String(name)) if !name.is_empty() => name,
-            _ => "Untitled".into(),
+    /// The last names that these had. All at once, because there can be many.
+    fn last_names(&self, items: &HashSet<Id>) -> HashMap<Id, String> {
+        let mut names = HashMap::new();
+        if items.is_empty() {
+            return names;
         }
+        for (id, change) in self.known.usable() {
+            let of = change.edits().map_or(id, |(of, _)| of);
+            if !items.contains(&of) {
+                continue;
+            }
+            if let Some(Value::String(name)) = change.value(Field::Name).or_else(|| change.value(Field::Title)) {
+                names.insert(of, name);
+            }
+        }
+        names.retain(|_, name| !name.is_empty());
+        names
     }
 
     pub(crate) fn news(&self) -> Result<News> {
@@ -194,6 +203,7 @@ impl Project {
         let mut codings: HashMap<Id, usize> = HashMap::new();
         codings.extend(self.state.codings.iter().map(|c| (c.id, c.start)));
         let evidence: HashSet<Id> = self.state.evidence.iter().map(|e| e.id).collect();
+        let rivals: HashSet<Id> = self.state.rivals.iter().map(|r| r.id).collect();
         // With where each is in its list.
         let mut here: HashMap<Id, (usize, &str)> = HashMap::new();
         here.extend(self.state.sources.iter().enumerate().map(|(n, s)| (s.id, (n, s.title.as_str()))));
@@ -223,7 +233,7 @@ impl Project {
                 What::AddPerson { .. } => from.joined = true,
                 What::AddCoding { .. } => worth = codings.contains_key(&id),
                 What::AddEvidence { .. } => worth = evidence.contains(&id),
-                What::AddRival { .. } => worth = self.state.rivals.iter().any(|r| r.id == id),
+                What::AddRival { .. } => worth = rivals.contains(&id),
                 _ => worth = knew,
             }
             if !worth {
@@ -252,16 +262,21 @@ impl Project {
             }
         }
 
+        // Something deleted is mentioned by who deleted it, if it was ever seen.
+        let is_gone = |id: &Id, done: &Done| done.deleted && !here.contains_key(id) && !unseen.contains_key(id);
+        let all = people.values().flat_map(|from| &from.items);
+        let gone: HashSet<Id> = all.filter(|((_, id), done)| is_gone(id, done)).map(|((_, id), _)| *id).collect();
+        let last_names = self.last_names(&gone);
         let mut told: Vec<NewsFrom> = Vec::new();
         for (person, from) in people {
             let mut items: Vec<(ItemKind, usize, NewsItem)> = Vec::new();
             for ((kind, id), done) in from.items {
                 let place = here.get(&id);
-                // Something deleted is mentioned by who deleted it, if it was ever seen.
                 let (place, name, what) = match place {
                     Some((place, name)) => (*place, name.to_string(), done.words()),
-                    None if done.deleted && !unseen.contains_key(&id) => {
-                        (usize::MAX, self.last_name(id), "deleted".to_string())
+                    None if is_gone(&id, &done) => {
+                        let name = last_names.get(&id).cloned().unwrap_or_else(|| "Untitled".into());
+                        (usize::MAX, name, "deleted".to_string())
                     }
                     None => continue,
                 };
